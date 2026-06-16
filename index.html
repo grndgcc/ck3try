@@ -67,7 +67,7 @@
         }
 
         .screen.active {
-            display: flex;
+            display: flex !important;
             flex-direction: column;
         }
 
@@ -152,7 +152,6 @@
         /* --- New Game (Character Selection/Creation) --- */
         #newgame-screen {
             background: linear-gradient(135deg, #1f1a15 0%, #0d0d0c 100%);
-            display: none;
             flex-direction: row;
             gap: 20px;
         }
@@ -237,7 +236,6 @@
 
         /* --- Main Game Canvas / Layout --- */
         #game-screen {
-            display: none;
             flex-direction: row;
             height: 100vh;
             padding: 0;
@@ -387,13 +385,13 @@
         /* --- Modals / Interactive Overlays --- */
         .modal-overlay {
             display: none;
-            position: absolute;
+            position: fixed;
             top: 0;
             left: 0;
             width: 100vw;
             height: 100vh;
             background: rgba(0,0,0,0.85);
-            z-index: 100;
+            z-index: 10000;
             justify-content: center;
             align-items: center;
         }
@@ -620,9 +618,9 @@
 
             <!-- Tab Buttons for Realm/Laws etc -->
             <div class="tab-headers">
-                <button class="tab-btn active" onclick="WesterosEngine.UI.switchSidebarTab('realm')">Realm</button>
-                <button class="tab-btn" onclick="WesterosEngine.UI.switchSidebarTab('laws')">Laws</button>
-                <button class="tab-btn" onclick="WesterosEngine.UI.switchSidebarTab('intrigue')">Intrigue</button>
+                <button class="tab-btn active" onclick="WesterosEngine.UI.switchSidebarTab('realm', this)">Realm</button>
+                <button class="tab-btn" onclick="WesterosEngine.UI.switchSidebarTab('laws', this)">Laws</button>
+                <button class="tab-btn" onclick="WesterosEngine.UI.switchSidebarTab('intrigue', this)">Intrigue</button>
             </div>
 
             <div class="panel-scroll-content" id="sidebar-tab-content">
@@ -1962,7 +1960,7 @@
                         }
                     });
 
-                    // Relational Hyperlink bindings
+                    // Relational Hyperlink bindings (Guarded against non-existent characters to prevent runtime crashes)
                     const houseEl = document.getElementById("inspect-fam-house");
                     if (char.houseId) {
                         houseEl.innerText = WesterosEngine.State.houses[char.houseId].name;
@@ -1973,7 +1971,7 @@
                     }
 
                     const spouseEl = document.getElementById("inspect-fam-spouse");
-                    if (char.spouseId) {
+                    if (char.spouseId && WesterosEngine.State.characters[char.spouseId]) {
                         const spouse = WesterosEngine.State.characters[char.spouseId];
                         spouseEl.innerText = spouse.name;
                         spouseEl.onclick = () => this.inspectCharacter(spouse.id);
@@ -1983,7 +1981,7 @@
                     }
 
                     const fatherEl = document.getElementById("inspect-fam-father");
-                    if (char.fatherId) {
+                    if (char.fatherId && WesterosEngine.State.characters[char.fatherId]) {
                         const father = WesterosEngine.State.characters[char.fatherId];
                         fatherEl.innerText = father.name;
                         fatherEl.onclick = () => this.inspectCharacter(father.id);
@@ -1993,7 +1991,7 @@
                     }
 
                     const motherEl = document.getElementById("inspect-fam-mother");
-                    if (char.motherId) {
+                    if (char.motherId && WesterosEngine.State.characters[char.motherId]) {
                         const mother = WesterosEngine.State.characters[char.motherId];
                         motherEl.innerText = mother.name;
                         motherEl.onclick = () => this.inspectCharacter(mother.id);
@@ -2125,38 +2123,22 @@
                     this.updateInterface();
                 },
 
-                switchSidebarTab: function(tabId) {
+                switchSidebarTab: function(tabId, element) {
                     document.querySelectorAll(".tab-panel-elem").forEach(el => el.style.display = "none");
                     document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.remove("active"));
 
-                    document.getElementById(`sidebar-tab-${tabId}`).style.display = "block";
-                    event.target.classList.add("active");
+                    const tabElem = document.getElementById(`sidebar-tab-${tabId}`);
+                    if (tabElem) tabElem.style.display = "block";
+                    
+                    if (element) {
+                        element.classList.add("active");
+                    } else if (window.event && window.event.target) {
+                        window.event.target.classList.add("active");
+                    }
                 },
 
                 changeLaw: function(lawGroup, value) {
                     alert(`Realm directive: adjusted ${lawGroup} law settings to ${value}.`);
-                },
-
-                updateInterface: function() {
-                    const player = WesterosEngine.State.characters[WesterosEngine.State.playerCharacterId];
-                    if (!player) return;
-
-                    const house = WesterosEngine.State.houses[player.houseId];
-
-                    document.getElementById("player-house-name").innerText = `House ${house ? house.name : "Lowborn"}`;
-                    document.getElementById("sb-currency-gold").innerText = player.gold;
-                    document.getElementById("sb-currency-prestige").innerText = player.prestige;
-                    document.getElementById("sb-currency-piety").innerText = player.piety;
-
-                    document.getElementById("sb-player-name").innerText = player.name;
-                    document.getElementById("sb-player-age").innerText = `Age: ${player.age} | Month: ${WesterosEngine.State.currentMonth}, Year: ${WesterosEngine.State.currentYear}`;
-                    document.getElementById("sb-player-alignment").innerText = player.alignment;
-
-                    const derived = WesterosEngine.ModifierEngine.getDerivedStats(player);
-                    document.getElementById("sb-domain-limit").innerText = `1/${derived.domainLimit}`;
-                    document.getElementById("sb-vassal-limit").innerText = `${player.vassals.length}/${derived.vassalLimit}`;
-
-                    this.checkLoadButtonState();
                 }
             }
         };
@@ -2165,2006 +2147,2012 @@
         window.addEventListener("DOMContentLoaded", () => {
             WesterosEngine.UI.init();
         });
-      /**
- * WESTEROS GRAND STRATEGY ENGINE - PART 2
- * This module extends the core WesterosEngine with complete implementations of:
- * 1. The War & Combat Engine (Levies, Men-At-Arms, Battles, Commanders, Advantages, Sieges)
- * 2. The Intrigue, Pregnancy & Scandal Engine (Murder, Seduction, Pregnancy, Bastards)
- * 3. The Economy, Province, and Construction Engine (Buildings, Development, Upgrades)
- * 4. The Diplomatic System Engine (Alliances, Marriages, Vassalizations, Gifts)
- * 5. The Dynamic Autonomous AI Decision Matrix
- */
+    </script>
 
-// Establish namespace safety before appending
-if (typeof WesterosEngine === "undefined") {
-    throw new Error("WesterosEngine core (Part 1) must be loaded before running Part 2 expansion.");
-}
+    <!-- ============================================== -->
+    <!-- ADDED SCRIPTS FROM PARTS 2, 3, AND 4             -->
+    <!-- ============================================== -->
+    <script>
+        /**
+         * WESTEROS GRAND STRATEGY ENGINE - PART 2
+         * This module extends the core WesterosEngine with complete implementations of:
+         * 1. The War & Combat Engine (Levies, Men-At-Arms, Battles, Commanders, Advantages, Sieges)
+         * 2. The Intrigue, Pregnancy & Scandal Engine (Murder, Seduction, Pregnancy, Bastards)
+         * 3. The Economy, Province, and Construction Engine (Buildings, Development, Upgrades)
+         * 4. The Diplomatic System Engine (Alliances, Marriages, Vassalizations, Gifts)
+         * 5. The Dynamic Autonomous AI Decision Matrix
+         */
 
-// ============================================================================
-// 1. EXTENDED DATABASES (Men-At-Arms Register, Building Specs, Scheme Blueprints)
-// ============================================================================
-WesterosEngine.DB.MenAtArms = {
-    HEAVY_INFANTRY: {
-        id: "HEAVY_INFANTRY",
-        name: "Armored Footmen",
-        damage: 32,
-        toughness: 22,
-        recruitmentCost: 100,
-        upkeep: 1.2,
-        description: "Discipline, heavy armor, and massive shields."
-    },
-    ARCHERS: {
-        id: "ARCHERS",
-        name: "Longbowmen",
-        damage: 45,
-        toughness: 12,
-        recruitmentCost: 75,
-        upkeep: 0.8,
-        description: "Deals devastating ranged damage but vulnerable to direct engagement."
-    },
-    LIGHT_CAVALRY: {
-        id: "LIGHT_CAVALRY",
-        name: "Outriders",
-        damage: 20,
-        toughness: 15,
-        recruitmentCost: 90,
-        upkeep: 1.0,
-        description: "Excellent scouting units, highly effective at tracking retreating foes."
-    },
-    KNIGHTS: {
-        id: "KNIGHTS",
-        name: "Landed Knights",
-        damage: 100,
-        toughness: 45,
-        recruitmentCost: 250,
-        upkeep: 3.5,
-        description: "Elite armored champions of Westeros. High prowess and prestige requirements."
-    }
-};
+        // Establish namespace safety before appending
+        if (typeof WesterosEngine === "undefined") {
+            throw new Error("WesterosEngine core (Part 1) must be loaded before running Part 2 expansion.");
+        }
 
-WesterosEngine.DB.BuildingTypes = {
-    FARMS: {
-        id: "FARMS",
-        name: "Farms & Fields",
-        cost: 100,
-        buildTime: 3, // in months
-        modifiers: { tax_mult: 0.15 },
-        effectsDesc: "+15% Local Gold Income"
-    },
-    BARRACKS: {
-        id: "BARRACKS",
-        name: "Barracks",
-        cost: 150,
-        buildTime: 4,
-        modifiers: { local_levies: 250 },
-        effectsDesc: "+250 Levy Capacity"
-    },
-    GUILD_HALL: {
-        id: "GUILD_HALL",
-        name: "Merchant Guild Hall",
-        cost: 200,
-        buildTime: 6,
-        modifiers: { tax_mult: 0.30, local_development_growth: 0.05 },
-        effectsDesc: "+30% Local Gold Income, +5% Dev Growth"
-    },
-    KEEP_REINFORCEMENTS: {
-        id: "KEEP_REINFORCEMENTS",
-        name: "Reinforced Walls",
-        cost: 250,
-        buildTime: 8,
-        modifiers: { fort_level: 2, local_levies: 100 },
-        effectsDesc: "+2 Fort Level, +100 Defensive Garrison"
-    }
-};
-
-// Extend initial state structures
-WesterosEngine.State.schemes = [];
-WesterosEngine.State.pregnancies = [];
-WesterosEngine.State.activeWars = [];
-WesterosEngine.State.factions = [];
-
-// ============================================================================
-// 2. THE WAR ENGINE (Levies, Battles, Sieges, Combat Advantage)
-// ============================================================================
-WesterosEngine.WarEngine = {
-    /**
-     * Spawns an army instance for a character.
-     */
-    createArmy: function(commanderId, provinceId, levies, menAtArms = {}) {
-        return {
-            id: "army_" + Math.random().toString(36).substring(2, 11),
-            commanderId: commanderId,
-            locationId: provinceId,
-            levies: levies,
-            menAtArms: menAtArms, // E.g., { HEAVY_INFANTRY: 2, ARCHERS: 1 }
-            isGathered: true
+        // ============================================================================
+        // 1. EXTENDED DATABASES (Men-At-Arms Register, Building Specs, Scheme Blueprints)
+        // ============================================================================
+        WesterosEngine.DB.MenAtArms = {
+            HEAVY_INFANTRY: {
+                id: "HEAVY_INFANTRY",
+                name: "Armored Footmen",
+                damage: 32,
+                toughness: 22,
+                recruitmentCost: 100,
+                upkeep: 1.2,
+                description: "Discipline, heavy armor, and massive shields."
+            },
+            ARCHERS: {
+                id: "ARCHERS",
+                name: "Longbowmen",
+                damage: 45,
+                toughness: 12,
+                recruitmentCost: 75,
+                upkeep: 0.8,
+                description: "Deals devastating ranged damage but vulnerable to direct engagement."
+            },
+            LIGHT_CAVALRY: {
+                id: "LIGHT_CAVALRY",
+                name: "Outriders",
+                damage: 20,
+                toughness: 15,
+                recruitmentCost: 90,
+                upkeep: 1.0,
+                description: "Excellent scouting units, highly effective at tracking retreating foes."
+            },
+            KNIGHTS: {
+                id: "KNIGHTS",
+                name: "Landed Knights",
+                damage: 100,
+                toughness: 45,
+                recruitmentCost: 250,
+                upkeep: 3.5,
+                description: "Elite armored champions of Westeros. High prowess and prestige requirements."
+            }
         };
-    },
 
-    /**
-     * Resolves a tactical battle between an attacker and a defender.
-     * Incorporates commander skills, traits, random 1d14 dice, and surprise factor.
-     */
-    resolveBattle: function(attacker, defender) {
-        const attackerLeader = WesterosEngine.State.characters[attacker.commanderId];
-        const defenderLeader = WesterosEngine.State.characters[defender.commanderId];
-
-        const attStats = WesterosEngine.ModifierEngine.getDerivedStats(attackerLeader);
-        const defStats = WesterosEngine.ModifierEngine.getDerivedStats(defenderLeader);
-
-        // 1. Calculate Base Command Advantage
-        // Martial Skill plays the primary role
-        let attAdvantage = attStats.martial;
-        let defAdvantage = defStats.martial;
-
-        // Commander Traits Influence
-        if (attackerLeader.traits.includes("BRAVE")) attAdvantage += 3;
-        if (attackerLeader.traits.includes("COWARD")) attAdvantage -= 4;
-        if (defenderLeader.traits.includes("BRAVE")) defAdvantage += 3;
-        if (defenderLeader.traits.includes("COWARD")) defAdvantage -= 4;
-
-        // Equipment Influence
-        attAdvantage += Math.round(WesterosEngine.ModifierEngine.evaluate(attackerLeader, 'combat_advantage', 0));
-        defAdvantage += Math.round(WesterosEngine.ModifierEngine.evaluate(defenderLeader, 'combat_advantage', 0));
-
-        // 2. Rolling Phase (1d14 + Surprise Factor)
-        const attRoll = Math.floor(Math.random() * 14) + 1;
-        const defRoll = Math.floor(Math.random() * 14) + 1;
-
-        const attSurprise = Math.floor(Math.random() * 11) - 5; // -5 to +5 surprise range
-        const defSurprise = Math.floor(Math.random() * 11) - 5;
-
-        attAdvantage += (attRoll + attSurprise);
-        defAdvantage += (defRoll + defSurprise);
-
-        // 3. Compute Combat Force Damage Output
-        // Formula: Army Strength = Levies + (MAA Counts * MAA Damage)
-        let attStrength = attacker.levies;
-        for (let type in attacker.menAtArms) {
-            const maaSpec = WesterosEngine.DB.MenAtArms[type];
-            if (maaSpec) attStrength += (attacker.menAtArms[type] * maaSpec.damage);
-        }
-
-        let defStrength = defender.levies;
-        for (let type in defender.menAtArms) {
-            const maaSpec = WesterosEngine.DB.MenAtArms[type];
-            if (maaSpec) defStrength += (defender.menAtArms[type] * maaSpec.damage);
-        }
-
-        // Apply Advantage Factor (10% damage bonus per point of advantage difference)
-        const advantageDiff = attAdvantage - defAdvantage;
-        let attMultiplier = 1.0;
-        let defMultiplier = 1.0;
-
-        if (advantageDiff > 0) {
-            attMultiplier += (advantageDiff * 0.10);
-        } else if (advantageDiff < 0) {
-            defMultiplier += (Math.abs(advantageDiff) * 0.10);
-        }
-
-        const attFinalDamage = Math.round(attStrength * attMultiplier);
-        const defFinalDamage = Math.round(defStrength * defMultiplier);
-
-        // 4. Resolve Casualties
-        const attCasualties = Math.min(attacker.levies, Math.round(defFinalDamage * 0.15));
-        const defCasualties = Math.min(defender.levies, Math.round(attFinalDamage * 0.15));
-
-        attacker.levies -= attCasualties;
-        defender.levies -= defCasualties;
-
-        // Determine outcome
-        const attRemainingPower = attacker.levies + (attStrength - attacker.levies);
-        const defRemainingPower = defender.levies + (defStrength - defender.levies);
-
-        let winner = null;
-        let loser = null;
-
-        if (attRemainingPower >= defRemainingPower) {
-            winner = attacker;
-            loser = defender;
-        } else {
-            winner = defender;
-            loser = attacker;
-        }
-
-        // Return a battle summary object
-        return {
-            winnerId: winner.commanderId,
-            loserId: loser.commanderId,
-            attackerCasualties: attCasualties,
-            defenderCasualties: defCasualties,
-            advantageDiff: advantageDiff,
-            log: `Battle resolved. Attacker Advantage: ${attAdvantage} (Roll: ${attRoll}, Surprise: ${attSurprise}). Defender Advantage: ${defAdvantage} (Roll: ${defRoll}, Surprise: ${defSurprise}). Attacker casualties: ${attCasualties}. Defender casualties: ${defCasualties}.`
+        WesterosEngine.DB.BuildingTypes = {
+            FARMS: {
+                id: "FARMS",
+                name: "Farms & Fields",
+                cost: 100,
+                buildTime: 3, // in months
+                modifiers: { tax_mult: 0.15 },
+                effectsDesc: "+15% Local Gold Income"
+            },
+            BARRACKS: {
+                id: "BARRACKS",
+                name: "Barracks",
+                cost: 150,
+                buildTime: 4,
+                modifiers: { local_levies: 250 },
+                effectsDesc: "+250 Levy Capacity"
+            },
+            GUILD_HALL: {
+                id: "GUILD_HALL",
+                name: "Merchant Guild Hall",
+                cost: 200,
+                buildTime: 6,
+                modifiers: { tax_mult: 0.30, local_development_growth: 0.05 },
+                effectsDesc: "+30% Local Gold Income, +5% Dev Growth"
+            },
+            KEEP_REINFORCEMENTS: {
+                id: "KEEP_REINFORCEMENTS",
+                name: "Reinforced Walls",
+                cost: 250,
+                buildTime: 8,
+                modifiers: { fort_level: 2, local_levies: 100 },
+                effectsDesc: "+2 Fort Level, +100 Defensive Garrison"
+            }
         };
-    },
 
-    /**
-     * Resolves siege progress of a province holding.
-     */
-    resolveSiegeRound: function(siegeArmy, province) {
-        // Base fort levels are determined by the province modifiers
-        let fortLevel = 2; // Default starting fort level
-        
-        // Find if fort buildings exist
-        const provState = WesterosEngine.State.provinces[province.id];
-        if (provState && provState.buildings) {
-            provState.buildings.forEach(bId => {
-                const bType = WesterosEngine.DB.BuildingTypes[bId];
-                if (bType && bType.modifiers && bType.modifiers.fort_level) {
-                    fortLevel += bType.modifiers.fort_level;
+        // Extend initial state structures
+        WesterosEngine.State.schemes = [];
+        WesterosEngine.State.pregnancies = [];
+        WesterosEngine.State.activeWars = [];
+        WesterosEngine.State.factions = [];
+
+        // ============================================================================
+        // 2. THE WAR ENGINE (Levies, Battles, Sieges, Combat Advantage)
+        // ============================================================================
+        WesterosEngine.WarEngine = {
+            /**
+             * Spawns an army instance for a character.
+             */
+            createArmy: function(commanderId, provinceId, levies, menAtArms = {}) {
+                return {
+                    id: "army_" + Math.random().toString(36).substring(2, 11),
+                    commanderId: commanderId,
+                    locationId: provinceId,
+                    levies: levies,
+                    menAtArms: menAtArms, // E.g., { HEAVY_INFANTRY: 2, ARCHERS: 1 }
+                    isGathered: true
+                };
+            },
+
+            /**
+             * Resolves a tactical battle between an attacker and a defender.
+             * Incorporates commander skills, traits, random 1d14 dice, and surprise factor.
+             */
+            resolveBattle: function(attacker, defender) {
+                const attackerLeader = WesterosEngine.State.characters[attacker.commanderId];
+                const defenderLeader = WesterosEngine.State.characters[defender.commanderId];
+
+                const attStats = WesterosEngine.ModifierEngine.getDerivedStats(attackerLeader);
+                const defStats = WesterosEngine.ModifierEngine.getDerivedStats(defenderLeader);
+
+                // 1. Calculate Base Command Advantage
+                // Martial Skill plays the primary role
+                let attAdvantage = attStats.martial;
+                let defAdvantage = defStats.martial;
+
+                // Commander Traits Influence
+                if (attackerLeader.traits.includes("BRAVE")) attAdvantage += 3;
+                if (attackerLeader.traits.includes("COWARD")) attAdvantage -= 4;
+                if (defenderLeader.traits.includes("BRAVE")) defAdvantage += 3;
+                if (defenderLeader.traits.includes("COWARD")) defAdvantage -= 4;
+
+                // Equipment Influence
+                attAdvantage += Math.round(WesterosEngine.ModifierEngine.evaluate(attackerLeader, 'combat_advantage', 0));
+                defAdvantage += Math.round(WesterosEngine.ModifierEngine.evaluate(defenderLeader, 'combat_advantage', 0));
+
+                // 2. Rolling Phase (1d14 + Surprise Factor)
+                const attRoll = Math.floor(Math.random() * 14) + 1;
+                const defRoll = Math.floor(Math.random() * 14) + 1;
+
+                const attSurprise = Math.floor(Math.random() * 11) - 5; // -5 to +5 surprise range
+                const defSurprise = Math.floor(Math.random() * 11) - 5;
+
+                attAdvantage += (attRoll + attSurprise);
+                defAdvantage += (defRoll + defSurprise);
+
+                // 3. Compute Combat Force Damage Output
+                // Formula: Army Strength = Levies + (MAA Counts * MAA Damage)
+                let attStrength = attacker.levies;
+                for (let type in attacker.menAtArms) {
+                    const maaSpec = WesterosEngine.DB.MenAtArms[type];
+                    if (maaSpec) attStrength += (attacker.menAtArms[type] * maaSpec.damage);
                 }
-            });
-        }
 
-        // Determine attacker's siege capabilities
-        let siegePower = Math.round(siegeArmy.levies / 100);
-        // Heavy infantry and special assets speed up siege progress
-        if (siegeArmy.menAtArms && siegeArmy.menAtArms.HEAVY_INFANTRY) {
-            siegePower += (siegeArmy.menAtArms.HEAVY_INFANTRY * 2);
-        }
+                let defStrength = defender.levies;
+                for (let type in defender.menAtArms) {
+                    const maaSpec = WesterosEngine.DB.MenAtArms[type];
+                    if (maaSpec) defStrength += (defender.menAtArms[type] * maaSpec.damage);
+                }
 
-        const siegeProgressNeeded = fortLevel * 50;
-        const currentProgress = (province.siegeProgress || 0) + siegePower;
-        province.siegeProgress = currentProgress;
+                // Apply Advantage Factor (10% damage bonus per point of advantage difference)
+                const advantageDiff = attAdvantage - defAdvantage;
+                let attMultiplier = 1.0;
+                let defMultiplier = 1.0;
 
-        if (currentProgress >= siegeProgressNeeded) {
-            province.siegeProgress = 0;
-            return { completed: true, log: `${province.name} fortress has fallen after a successful breach!` };
-        }
+                if (advantageDiff > 0) {
+                    attMultiplier += (advantageDiff * 0.10);
+                } else if (advantageDiff < 0) {
+                    defMultiplier += (Math.abs(advantageDiff) * 0.10);
+                }
 
-        return { completed: false, progress: currentProgress, totalNeeded: siegeProgressNeeded, log: `Siege progressing on ${province.name}: ${currentProgress}/${siegeProgressNeeded}` };
-    }
-};
+                const attFinalDamage = Math.round(attStrength * attMultiplier);
+                const defFinalDamage = Math.round(defStrength * defMultiplier);
 
-// ============================================================================
-// 3. INTRIGUE & DYNAMICS ENGINE (Pregnancy, Seduction, Murder, Revolts)
-// ============================================================================
-WesterosEngine.IntrigueEngine = {
-    /**
-     * Initializes a standard dynamic murder, seduction or sway plot scheme.
-     */
-    startScheme: function(type, initiatorId, targetId) {
-        const id = "scheme_" + Math.random().toString(36).substring(2, 11);
-        const newScheme = {
-            id: id,
-            type: type, // "murder", "seduction", "sway"
-            initiatorId: initiatorId,
-            targetId: targetId,
-            progress: 0,
-            successChance: 0
-        };
+                // 4. Resolve Casualties
+                const attCasualties = Math.min(attacker.levies, Math.round(defFinalDamage * 0.15));
+                const defCasualties = Math.min(defender.levies, Math.round(attFinalDamage * 0.15));
 
-        this.updateSchemeChances(newScheme);
-        WesterosEngine.State.schemes.push(newScheme);
-        return newScheme;
-    },
+                attacker.levies -= attCasualties;
+                defender.levies -= defCasualties;
 
-    /**
-     * Evaluates active parameters to compute dynamic plot success rate.
-     */
-    updateSchemeChances: function(scheme) {
-        const actor = WesterosEngine.State.characters[scheme.initiatorId];
-        const target = WesterosEngine.State.characters[scheme.targetId];
-        if (!actor || !target) return;
+                // Determine outcome
+                const attRemainingPower = attacker.levies + (attStrength - attacker.levies);
+                const defRemainingPower = defender.levies + (defStrength - defender.levies);
 
-        const derivedActor = WesterosEngine.ModifierEngine.getDerivedStats(actor);
-        const derivedTarget = WesterosEngine.ModifierEngine.getDerivedStats(target);
+                let winner = null;
+                let loser = null;
 
-        let power = derivedActor.intrigue;
-        let defense = derivedTarget.intrigue;
-
-        // Apply dynamic intrigue power/defense percentage multipliers
-        const powerMult = WesterosEngine.ModifierEngine.evaluate(actor, "intrigue_power", 1.0);
-        const defMult = WesterosEngine.ModifierEngine.evaluate(target, "intrigue_defense", 1.0);
-
-        power = Math.round(power * powerMult);
-        defense = Math.round(defense * defMult);
-
-        let finalChance = 40 + (power - defense) * 3;
-
-        // Modify based on target traits
-        if (scheme.type === "murder") {
-            if (target.traits.includes("COWARD")) finalChance += 10;
-        } else if (scheme.type === "seduction") {
-            if (target.traits.includes("BEAUTIFUL")) finalChance -= 10; // Harder to impress
-            if (target.traits.includes("CONTENT")) finalChance -= 15;
-        }
-
-        scheme.successChance = Math.max(5, Math.min(95, finalChance));
-    },
-
-    /**
-     * Progresses all active schemes by a month/turn cycle step.
-     */
-    processSchemesTick: function() {
-        const schemesToKeep = [];
-
-        WesterosEngine.State.schemes.forEach(scheme => {
-            const actor = WesterosEngine.State.characters[scheme.initiatorId];
-            const target = WesterosEngine.State.characters[scheme.targetId];
-
-            if (!actor || !target) return; // Discard invalid schemes
-
-            this.updateSchemeChances(scheme);
-            scheme.progress += Math.floor(Math.random() * 15) + 10; // Dynamic tick speed
-
-            if (scheme.progress >= 100) {
-                // Execute resolution roll
-                const roll = Math.floor(Math.random() * 100);
-                if (roll < scheme.successChance) {
-                    this.resolveSchemeSuccess(scheme, actor, target);
+                if (attRemainingPower >= defRemainingPower) {
+                    winner = attacker;
+                    loser = defender;
                 } else {
-                    this.resolveSchemeFailure(scheme, actor, target);
+                    winner = defender;
+                    loser = attacker;
                 }
-            } else {
-                schemesToKeep.push(scheme);
+
+                // Return a battle summary object
+                return {
+                    winnerId: winner.commanderId,
+                    loserId: loser.commanderId,
+                    attackerCasualties: attCasualties,
+                    defenderCasualties: defCasualties,
+                    advantageDiff: advantageDiff,
+                    log: `Battle resolved. Attacker Advantage: ${attAdvantage} (Roll: ${attRoll}, Surprise: ${attSurprise}). Defender Advantage: ${defAdvantage} (Roll: ${defRoll}, Surprise: ${defSurprise}). Attacker casualties: ${attCasualties}. Defender casualties: ${defCasualties}.`
+                };
+            },
+
+            /**
+             * Resolves siege progress of a province holding.
+             */
+            resolveSiegeRound: function(siegeArmy, province) {
+                // Base fort levels are determined by the province modifiers
+                let fortLevel = 2; // Default starting fort level
+                
+                // Find if fort buildings exist
+                const provState = WesterosEngine.State.provinces[province.id];
+                if (provState && provState.buildings) {
+                    provState.buildings.forEach(bId => {
+                        const bType = WesterosEngine.DB.BuildingTypes[bId];
+                        if (bType && bType.modifiers && bType.modifiers.fort_level) {
+                            fortLevel += bType.modifiers.fort_level;
+                        }
+                    });
+                }
+
+                // Determine attacker's siege capabilities
+                let siegePower = Math.round(siegeArmy.levies / 100);
+                // Heavy infantry and special assets speed up siege progress
+                if (siegeArmy.menAtArms && siegeArmy.menAtArms.HEAVY_INFANTRY) {
+                    siegePower += (siegeArmy.menAtArms.HEAVY_INFANTRY * 2);
+                }
+
+                const siegeProgressNeeded = fortLevel * 50;
+                const currentProgress = (province.siegeProgress || 0) + siegePower;
+                province.siegeProgress = currentProgress;
+
+                if (currentProgress >= siegeProgressNeeded) {
+                    province.siegeProgress = 0;
+                    return { completed: true, log: `${province.name} fortress has fallen after a successful breach!` };
+                }
+
+                return { completed: false, progress: currentProgress, totalNeeded: siegeProgressNeeded, log: `Siege progressing on ${province.name}: ${currentProgress}/${siegeProgressNeeded}` };
             }
-        });
-
-        WesterosEngine.State.schemes = schemesToKeep;
-    },
-
-    resolveSchemeSuccess: function(scheme, actor, target) {
-        if (scheme.type === "murder") {
-            // Target character dies
-            alert(`[DEATH REPORT] Lord ${target.name} was assassinated in a calculated poison plot!`);
-            delete WesterosEngine.State.characters[target.id];
-            
-            // If the deceased had dynamic titles, pass inheritance
-            this.handleInheritance(target);
-        } else if (scheme.type === "seduction") {
-            alert(`[INTRIGUE OUTCOME] Seduction succeeded! ${actor.name} and ${target.name} are now secret lovers.`);
-            
-            // Create romance modifiers / pregnancy chance triggers
-            if (actor.gender !== target.gender) {
-                this.triggerPregnancyCheck(actor, target);
-            }
-        }
-    },
-
-    resolveSchemeFailure: function(scheme, actor, target) {
-        alert(`[SCHEME FOILED] The dynamic plot orchestrations of ${actor.name} against ${target.name} fell apart and were discovered!`);
-        // Apply major relational impact
-        target.prestige -= 20;
-    },
-
-    /**
-     * Resolves inheritance lines when characters die dynamically.
-     */
-    handleInheritance: function(deceased) {
-        if (!deceased.houseId) return;
-
-        // Simple Primogeniture (Eldest child inheriting, then younger, then spouse, else family)
-        const children = deceased.childrenIds.map(id => WesterosEngine.State.characters[id]).filter(Boolean);
-        const livingChildren = children.filter(c => c.age > 0);
-
-        if (livingChildren.length > 0) {
-            // Sort by age descending
-            livingChildren.sort((a, b) => b.age - a.age);
-            const heir = livingChildren[0];
-            
-            // Inherit assets
-            heir.gold += deceased.gold;
-            heir.prestige += 100;
-            
-            // Re-assign vassals
-            heir.vassals = [...heir.vassals, ...deceased.vassals];
-
-            alert(`[DYNASTY SUCCESSION] ${heir.name} has inherited the seat of deceased relative ${deceased.name}!`);
-        }
-    },
-
-    /**
-     * Manages fertilization check, pregnancy duration, birth mutations, and bastards.
-     */
-    triggerPregnancyCheck: function(male, female) {
-        let baseChance = 0.35;
-        if (female.traits.includes("BEAUTIFUL")) baseChance += 0.15;
-        if (female.traits.includes("UGLY")) baseChance -= 0.10;
-
-        if (Math.random() < baseChance) {
-            const preg = {
-                id: "preg_" + Math.random().toString(36).substring(2, 11),
-                motherId: female.id,
-                fatherId: male.id,
-                monthsRemaining: 9
-            };
-            WesterosEngine.State.pregnancies.push(preg);
-            if (female.isPlayer || male.isPlayer) {
-                alert(`[DYNASTY UPDATE] A pregnancy has been confirmed within your lineage!`);
-            }
-        }
-    },
-
-    processPregnanciesTick: function() {
-        const completed = [];
-        WesterosEngine.State.pregnancies.forEach((preg, idx) => {
-            preg.monthsRemaining--;
-            if (preg.monthsRemaining <= 0) {
-                this.resolveBirth(preg);
-                completed.push(idx);
-            }
-        });
-
-        // Remove delivered pregnancies
-        WesterosEngine.State.pregnancies = WesterosEngine.State.pregnancies.filter((_, idx) => !completed.includes(idx));
-    },
-
-    resolveBirth: function(preg) {
-        const mother = WesterosEngine.State.characters[preg.motherId];
-        const father = WesterosEngine.State.characters[preg.fatherId];
-        if (!mother || !father) return;
-
-        const babyDNA = WesterosEngine.DNAEngine.breed(father.dna, mother.dna);
-        
-        // Define bastard status (if parents are not married)
-        const isBastard = mother.spouseId !== father.id;
-
-        const baby = WesterosEngine.CharacterEngine.createCharacter({
-            gender: Math.random() < 0.5 ? "male" : "female",
-            age: 0,
-            houseId: isBastard ? null : (father.houseId || mother.houseId),
-            dna: babyDNA,
-            fatherId: father.id,
-            motherId: mother.id,
-            religion: mother.religion,
-            culture: mother.culture
-        });
-
-        if (isBastard) {
-            baby.name += " Stone"; // default bastard surname modifier
-        }
-
-        WesterosEngine.CharacterEngine.registerCharacter(baby);
-        mother.childrenIds.push(baby.id);
-        father.childrenIds.push(baby.id);
-
-        if (mother.isPlayer || father.isPlayer) {
-            alert(`[REALM BIRTH EVENT] A child has been born! Name assigned: ${baby.name}. Bastard Status: ${isBastard ? 'Yes' : 'No'}.`);
-        }
-    },
-
-    /**
-     * Resolves domestic peasant or vassal military uprisings.
-     */
-    triggerRevoltEvaluation: function(vassal) {
-        const opinion = WesterosEngine.InteractionEngine.getOpinionOf(vassal, WesterosEngine.State.characters[vassal.liegeId]);
-        if (opinion < -50 && Math.random() < 0.15) {
-            alert(`[REVOLT WARNING] Lord ${vassal.name} is leading a dynamic rebellion faction due to low administrative opinion!`);
-            // Creates dynamic war state between vassal and liege
-            this.declareRebellion(vassal);
-        }
-    },
-
-    declareRebellion: function(rebel) {
-        const activeWar = {
-            id: "war_" + Math.random().toString(36).substring(2, 11),
-            attackerId: rebel.id,
-            defenderId: rebel.liegeId,
-            warscore: 0,
-            duration: 0
-        };
-        WesterosEngine.State.activeWars.push(activeWar);
-    }
-};
-
-// ============================================================================
-// 4. ECONOMY, DEVELOPMENT, AND BUILDING CONSTRUCTIONS
-// ============================================================================
-WesterosEngine.EconomyEngine = {
-    /**
-     * Commences infrastructure construction at a local holding.
-     */
-    startConstruction: function(provinceId, buildingTypeId, character) {
-        const province = WesterosEngine.State.provinces[provinceId];
-        const bType = WesterosEngine.DB.BuildingTypes[buildingTypeId];
-
-        if (!province || !bType) return false;
-        if (character.gold < bType.cost) {
-            return false;
-        }
-
-        // Spend resources
-        character.gold -= bType.cost;
-
-        province.activeConstruction = {
-            buildingTypeId: buildingTypeId,
-            monthsRemaining: bType.buildTime
         };
 
-        return true;
-    },
+        // ============================================================================
+        // 3. INTRIGUE & DYNAMICS ENGINE (Pregnancy, Seduction, Murder, Revolts)
+        // ============================================================================
+        WesterosEngine.IntrigueEngine = {
+            /**
+             * Initializes a standard dynamic murder, seduction or sway plot scheme.
+             */
+            startScheme: function(type, initiatorId, targetId) {
+                const id = "scheme_" + Math.random().toString(36).substring(2, 11);
+                const newScheme = {
+                    id: id,
+                    type: type, // "murder", "seduction", "sway"
+                    initiatorId: initiatorId,
+                    targetId: targetId,
+                    progress: 0,
+                    successChance: 0
+                };
 
-    /**
-     * Progresses building work on turns.
-     */
-    processConstructionTick: function() {
-        Object.values(WesterosEngine.State.provinces).forEach(prov => {
-            if (prov.activeConstruction) {
-                prov.activeConstruction.monthsRemaining--;
-                if (prov.activeConstruction.monthsRemaining <= 0) {
-                    // Completed!
-                    if (!prov.buildings) prov.buildings = [];
-                    prov.buildings.push(prov.activeConstruction.buildingTypeId);
+                this.updateSchemeChances(newScheme);
+                WesterosEngine.State.schemes.push(newScheme);
+                return newScheme;
+            },
+
+            /**
+             * Evaluates active parameters to compute dynamic plot success rate.
+             */
+            updateSchemeChances: function(scheme) {
+                const actor = WesterosEngine.State.characters[scheme.initiatorId];
+                const target = WesterosEngine.State.characters[scheme.targetId];
+                if (!actor || !target) return;
+
+                const derivedActor = WesterosEngine.ModifierEngine.getDerivedStats(actor);
+                const derivedTarget = WesterosEngine.ModifierEngine.getDerivedStats(target);
+
+                let power = derivedActor.intrigue;
+                let defense = derivedTarget.intrigue;
+
+                // Apply dynamic intrigue power/defense percentage multipliers
+                const powerMult = WesterosEngine.ModifierEngine.evaluate(actor, "intrigue_power", 1.0);
+                const defMult = WesterosEngine.ModifierEngine.evaluate(target, "intrigue_defense", 1.0);
+
+                power = Math.round(power * powerMult);
+                defense = Math.round(defense * defMult);
+
+                let finalChance = 40 + (power - defense) * 3;
+
+                // Modify based on target traits
+                if (scheme.type === "murder") {
+                    if (target.traits.includes("COWARD")) finalChance += 10;
+                } else if (scheme.type === "seduction") {
+                    if (target.traits.includes("BEAUTIFUL")) finalChance -= 10; // Harder to impress
+                    if (target.traits.includes("CONTENT")) finalChance -= 15;
+                }
+
+                scheme.successChance = Math.max(5, Math.min(95, finalChance));
+            },
+
+            /**
+             * Progresses all active schemes by a month/turn cycle step.
+             */
+            processSchemesTick: function() {
+                const schemesToKeep = [];
+
+                WesterosEngine.State.schemes.forEach(scheme => {
+                    const actor = WesterosEngine.State.characters[scheme.initiatorId];
+                    const target = WesterosEngine.State.characters[scheme.targetId];
+
+                    if (!actor || !target) return; // Discard invalid schemes
+
+                    this.updateSchemeChances(scheme);
+                    scheme.progress += Math.floor(Math.random() * 15) + 10; // Dynamic tick speed
+
+                    if (scheme.progress >= 100) {
+                        // Execute resolution roll
+                        const roll = Math.floor(Math.random() * 100);
+                        if (roll < scheme.successChance) {
+                            this.resolveSchemeSuccess(scheme, actor, target);
+                        } else {
+                            this.resolveSchemeFailure(scheme, actor, target);
+                        }
+                    } else {
+                        schemesToKeep.push(scheme);
+                    }
+                });
+
+                WesterosEngine.State.schemes = schemesToKeep;
+            },
+
+            resolveSchemeSuccess: function(scheme, actor, target) {
+                if (scheme.type === "murder") {
+                    // Target character dies
+                    alert(`[DEATH REPORT] Lord ${target.name} was assassinated in a calculated poison plot!`);
+                    delete WesterosEngine.State.characters[target.id];
                     
-                    alert(`[INFRASTRUCTURE COMPLETED] ${WesterosEngine.DB.BuildingTypes[prov.activeConstruction.buildingTypeId].name} finished in ${prov.name}!`);
-                    prov.activeConstruction = null;
-                }
-            }
-        });
-    }
-};
-
-// ============================================================================
-// 5. THE ACTIVE DIPLOMACY ENGINE
-// ============================================================================
-WesterosEngine.DiplomacyEngine = {
-    /**
-     * Executes alliance bond through marriage or contracts.
-     */
-    proposeMarriageAlliance: function(actor, target) {
-        const check = WesterosEngine.InteractionEngine.calculateAcceptance("marry", actor, target);
-        if (check.total >= 50) {
-            actor.spouseId = target.id;
-            target.spouseId = actor.id;
-            return { success: true, log: `Marriage alliance consolidated between ${actor.name} and ${target.name}!` };
-        }
-        return { success: false, log: `Proposal rejected by ${target.name}. Reason:\n${check.breakdown}` };
-    },
-
-    /**
-     * Attempts peaceful vassalization.
-     */
-    proposeVassalization: function(actor, target) {
-        const check = WesterosEngine.InteractionEngine.calculateAcceptance("vassalize", actor, target);
-        if (check.total >= 60) {
-            target.liegeId = actor.id;
-            actor.vassals.push(target.id);
-            return { success: true, log: `${target.name} has formally sworn allegiance as your vassal.` };
-        }
-        return { success: false, log: `${target.name} refused to bend the knee. Reason:\n${check.breakdown}` };
-    },
-
-    /**
-     * Enhances opinion with gold gifts.
-     */
-    sendDiplomaticGift: function(actor, target, amount = 100) {
-        if (actor.gold < amount) return false;
-        actor.gold -= amount;
-        
-        // Dynamic increase in target's opinion toward actor
-        target.gold += amount;
-        target.prestige += 10;
-        
-        return true;
-    }
-};
-
-// ============================================================================
-// 6. HIGH-LEVEL DYNAMIC AI DECISION ENGINE
-// ============================================================================
-WesterosEngine.AIEngine = {
-    /**
-     * Evaluates status and executes logical steps for every NPC.
-     */
-    evaluateAllNPCs: function() {
-        Object.values(WesterosEngine.State.characters).forEach(character => {
-            if (character.isPlayer || character.age < 16) return;
-
-            const alignment = WesterosEngine.DB.Alignments[character.alignment];
-            const derived = WesterosEngine.ModifierEngine.getDerivedStats(character);
-
-            // 1. Marriage Evaluator
-            if (!character.spouseId) {
-                this.evaluateMarriageDecision(character, alignment);
-            }
-
-            // 2. Build construction and upgrades
-            if (character.gold > 200) {
-                this.evaluateInfrastructureDecision(character);
-            }
-
-            // 3. Dynamic Warfare Decision (Ambitious / Evil NPCs)
-            if (alignment && alignment.aiWeights.aggressiveWar > 1.2 && Math.random() < 0.1) {
-                this.evaluateAggressiveWarDecision(character);
-            }
-
-            // 4. Scheme & Assassination Evaluator
-            if (alignment && alignment.aiWeights.assassinate > 1.0 && Math.random() < 0.05) {
-                this.evaluateIntrigueDecision(character, alignment);
-            }
-        });
-    },
-
-    evaluateMarriageDecision: function(npc, alignment) {
-        // Find single NPCs of opposite gender
-        const candidates = Object.values(WesterosEngine.State.characters).filter(c => 
-            !c.spouseId && 
-            c.gender !== npc.gender && 
-            c.age >= 16 && 
-            c.id !== npc.id
-        );
-
-        if (candidates.length === 0) return;
-
-        // Choose high rank or matching traits
-        const target = candidates[Math.floor(Math.random() * candidates.length)];
-        const res = WesterosEngine.DiplomacyEngine.proposeMarriageAlliance(npc, target);
-        
-        if (res.success) {
-            console.log(`[AI DECISION] ${res.log}`);
-        }
-    },
-
-    evaluateInfrastructureDecision: function(npc) {
-        // Find a province matching this NPC's house
-        const provs = Object.values(WesterosEngine.State.provinces).filter(p => p.house === npc.houseId && !p.activeConstruction);
-        if (provs.length === 0) return;
-
-        const targetProv = provs[0];
-        const bKeys = Object.keys(WesterosEngine.DB.BuildingTypes);
-        const randomBuilding = bKeys[Math.floor(Math.random() * bKeys.length)];
-
-        const success = WesterosEngine.EconomyEngine.startConstruction(targetProv.id, randomBuilding, npc);
-        if (success) {
-            console.log(`[AI ECONOMY] Lord ${npc.name} started building ${WesterosEngine.DB.BuildingTypes[randomBuilding].name} at ${targetProv.name}.`);
-        }
-    },
-
-    evaluateAggressiveWarDecision: function(npc) {
-        // Find neighbor provinces held by foreign houses
-        const targetProvs = Object.values(WesterosEngine.State.provinces).filter(p => p.house !== npc.houseId);
-        if (targetProvs.length === 0) return;
-
-        const selectedProv = targetProvs[Math.floor(Math.random() * targetProvs.length)];
-        const defenderHouse = WesterosEngine.State.houses[selectedProv.house];
-        if (!defenderHouse) return;
-
-        const defenderLord = Object.values(WesterosEngine.State.characters).find(c => c.houseId === defenderHouse.id && c.fatherId === null);
-        if (!defenderLord) return;
-
-        // Declare dynamic conflict state
-        const newWar = {
-            id: "war_" + Math.random().toString(36).substring(2, 11),
-            attackerId: npc.id,
-            defenderId: defenderLord.id,
-            targetProvinceId: selectedProv.id,
-            warscore: 0,
-            duration: 0
-        };
-
-        WesterosEngine.State.activeWars.push(newWar);
-        alert(`[WAR DECLARED] Lord ${npc.name} of House ${npc.houseId} has declared war against ${defenderLord.name} for control of ${selectedProv.name}!`);
-    },
-
-    evaluateIntrigueDecision: function(npc, alignment) {
-        // Find rivals or characters with high power to neutralize
-        const potentialVictims = Object.values(WesterosEngine.State.characters).filter(c => c.id !== npc.id && c.houseId !== npc.houseId);
-        if (potentialVictims.length === 0) return;
-
-        const victim = potentialVictims[Math.floor(Math.random() * potentialVictims.length)];
-        WesterosEngine.IntrigueEngine.startScheme("murder", npc.id, victim.id);
-    }
-};
-
-// ============================================================================
-// 7. TICK HOOKS OVERRIDE FOR WORLD ENGINE
-// ============================================================================
-// We override and extend the original game turn mechanics to dynamically run Part 2 subsystems
-const originalPassMonth = WesterosEngine.GameLoop.passMonth;
-
-WesterosEngine.GameLoop.passMonth = function() {
-    // 1. Run core logic
-    originalPassMonth.call(WesterosEngine.GameLoop);
-
-    // 2. Run Part 2 ticks
-    WesterosEngine.IntrigueEngine.processSchemesTick();
-    WesterosEngine.IntrigueEngine.processPregnanciesTick();
-    WesterosEngine.EconomyEngine.processConstructionTick();
-
-    // 3. Process high quality AI actions
-    WesterosEngine.AIEngine.evaluateAllNPCs();
-
-    // 4. Update the active UI
-    WesterosEngine.UI.updateInterface();
-};
-
-console.log("Westeros Grand Strategy Engine - Part 2 Modules Loaded Successfully.");
-
-      /**
- * WESTEROS GRAND STRATEGY ENGINE - PART 3
- * This module extends the core WesterosEngine with complete implementations of:
- * 1. An Interactive Phase-Based Dueling Loop (Stances, Maneuvers, Injuries, and Fatalities)
- * 2. Child Education System (Guardian assignment, Focus selection, Yearly events, and Graduation)
- * 3. A Visual Dynasty Tree Rendering Engine (Dynamic hierarchy plotting)
- * 4. Province Management, Construction, Development, and Population UI Upgrades
- * 5. Dynamic Laws Panel (Geopolitical legislation: tax levels, levy requirements, succession)
- * 6. Multiplayer Peer Sync Network Simulation (Command mirroring loop)
- */
-
-// Establish namespace safety before appending
-if (typeof WesterosEngine === "undefined") {
-    throw new Error("WesterosEngine core must be loaded before running Part 3 expansion.");
-}
-
-// ============================================================================
-// 1. DYNAMIC UI STRUCTURES INJECTION (Programmatic DOM Expansion)
-// ============================================================================
-WesterosEngine.UI.injectPart3Elements = function() {
-    // 1. Create Interactive Duel Modal Overlay
-    if (!document.getElementById("duel-modal")) {
-        const duelModal = document.createElement("div");
-        duelModal.id = "duel-modal";
-        duelModal.className = "modal-overlay";
-        duelModal.innerHTML = `
-            <div class="modal-content panel" style="width: 600px; max-height: 90vh;">
-                <h2>Judicial Duel of Westeros</h2>
-                <div style="display: flex; justify-content: space-between; gap: 15px; margin-bottom: 15px;">
-                    <div class="panel" style="flex: 1; text-align: center; background: rgba(0,0,0,0.4);">
-                        <h4 id="duel-p1-name">Challenger</h4>
-                        <div id="duel-p1-stats" style="font-size: 0.85rem; color: var(--color-gold);">HP: 100 | STAMINA: 100</div>
-                    </div>
-                    <div style="display: flex; align-items: center; justify-content: center; font-weight: bold; color: var(--color-text-red);">VS</div>
-                    <div class="panel" style="flex: 1; text-align: center; background: rgba(0,0,0,0.4);">
-                        <h4 id="duel-p2-name">Defender</h4>
-                        <div id="duel-p2-stats" style="font-size: 0.85rem; color: var(--color-gold);">HP: 100 | STAMINA: 100</div>
-                    </div>
-                </div>
-                <div id="duel-combat-log" style="flex: 1; height: 180px; overflow-y: auto; background: #080706; border: 1px solid var(--color-border-dim); padding: 10px; font-family: monospace; font-size: 0.85rem; margin-bottom: 15px; line-height: 1.4;">
-                    <!-- Round logs will append here -->
-                </div>
-                <div id="duel-choices-container" style="display: flex; flex-direction: column; gap: 8px;">
-                    <h4 style="text-align: center;">Select Your Maneuver</h4>
-                    <div style="display: flex; gap: 10px;">
-                        <button style="flex: 1;" onclick="WesterosEngine.DuelEngine.chooseManeuver('STRIKE')">Strike (High Damage)</button>
-                        <button style="flex: 1;" onclick="WesterosEngine.DuelEngine.chooseManeuver('DEFEND')">Defend (Conserve Stamina)</button>
-                        <button style="flex: 1;" onclick="WesterosEngine.DuelEngine.chooseManeuver('FEINT')">Feint (Exploit Opening)</button>
-                    </div>
-                </div>
-            </div>
-        `;
-        document.body.appendChild(duelModal);
-    }
-
-    // 2. Create Dynasty Tree Modal Overlay
-    if (!document.getElementById("dynasty-modal")) {
-        const dynModal = document.createElement("div");
-        dynModal.id = "dynasty-modal";
-        dynModal.className = "modal-overlay";
-        dynModal.innerHTML = `
-            <div class="modal-content panel" style="width: 800px; max-height: 90vh;">
-                <h2>Dynasty Tree</h2>
-                <div id="dynasty-tree-container" style="flex: 1; height: 450px; overflow: auto; background: #080706; border: 1px solid var(--color-border-dim); position: relative; padding: 20px; display: flex; flex-direction: column; align-items: center;">
-                    <!-- Programmatic visual links and nodes -->
-                </div>
-                <div style="margin-top: 15px; display: flex; gap: 10px;">
-                    <button style="flex: 1;" onclick="document.getElementById('dynasty-modal').style.display='none'">Close Tree</button>
-                </div>
-            </div>
-        `;
-        document.body.appendChild(dynModal);
-    }
-
-    // 3. Create Education Assignment Modal
-    if (!document.getElementById("education-modal")) {
-        const eduModal = document.createElement("div");
-        eduModal.id = "education-modal";
-        eduModal.className = "modal-overlay";
-        eduModal.innerHTML = `
-            <div class="modal-content panel" style="width: 500px;">
-                <h2>Ward Education Assignment</h2>
-                <p id="edu-child-desc" style="font-size: 0.9rem; margin-bottom: 15px;"></p>
-                <div class="input-group" style="margin-bottom: 15px;">
-                    <label>Select Tutor (Guardian)</label>
-                    <select id="edu-guardian-select">
-                        <!-- Options filled programmatically -->
-                    </select>
-                </div>
-                <div class="input-group" style="margin-bottom: 15px;">
-                    <label>Select Education Focus</label>
-                    <select id="edu-focus-select">
-                        <option value="MARTIAL">Martial (Chivalry & Strategy)</option>
-                        <option value="DIPLOMACY">Diplomacy (Statecraft & Charm)</option>
-                        <option value="STEWARDSHIP">Stewardship (Finance & Logistics)</option>
-                        <option value="INTRIGUE">Intrigue (Subtlety & Shadows)</option>
-                        <option value="LEARNING">Learning (Lore & Faith)</option>
-                    </select>
-                </div>
-                <div style="display: flex; gap: 10px;">
-                    <button style="flex: 1;" onclick="document.getElementById('education-modal').style.display='none'">Cancel</button>
-                    <button style="flex: 1;" onclick="WesterosEngine.EducationEngine.confirmAssignment()">Assign Guardian</button>
-                </div>
-            </div>
-        `;
-        document.body.appendChild(eduModal);
-    }
-};
-
-// ============================================================================
-// 2. THE INTERACTIVE DUELING ENGINE
-// ============================================================================
-WesterosEngine.DuelEngine = {
-    combatState: {
-        p1: null, // Player/Challenger reference
-        p2: null, // Opponent reference
-        p1HP: 100,
-        p1Stamina: 100,
-        p2HP: 100,
-        p2Stamina: 100,
-        round: 0
-    },
-
-    /**
-     * Initializes and shows the active dueling screen modal.
-     */
-    startInteractiveDuel: function(char1Id, char2Id) {
-        const p1 = WesterosEngine.State.characters[char1Id];
-        const p2 = WesterosEngine.State.characters[char2Id];
-
-        if (!p1 || !p2) return;
-
-        this.combatState = {
-            p1: p1,
-            p2: p2,
-            p1HP: 100 + (WesterosEngine.ModifierEngine.getDerivedStats(p1).prowess * 2),
-            p1Stamina: 100,
-            p2HP: 100 + (WesterosEngine.ModifierEngine.getDerivedStats(p2).prowess * 2),
-            p2Stamina: 100,
-            round: 1
-        };
-
-        WesterosEngine.UI.injectPart3Elements();
-        document.getElementById("duel-modal").style.display = "flex";
-
-        document.getElementById("duel-p1-name").innerText = p1.name;
-        document.getElementById("duel-p2-name").innerText = p2.name;
-        document.getElementById("duel-combat-log").innerHTML = `<div style="color: var(--color-gold);">The combatants step into the courtyard. Swords are drawn!</div>`;
-        this.updateDuelStatsUI();
-    },
-
-    updateDuelStatsUI: function() {
-        document.getElementById("duel-p1-stats").innerText = `HP: ${this.combatState.p1HP} | STAMINA: ${this.combatState.p1Stamina}`;
-        document.getElementById("duel-p2-stats").innerText = `HP: ${this.combatState.p2HP} | STAMINA: ${this.combatState.p2Stamina}`;
-    },
-
-    /**
-     * Executes a duel round when the player makes an active maneuver choice.
-     */
-    chooseManeuver: function(playerChoice) {
-        const cs = this.combatState;
-        if (cs.p1HP <= 0 || cs.p2HP <= 0) return;
-
-        // Determine AI defense/attack maneuver based on alignment and prowess
-        const aiChoices = ["STRIKE", "DEFEND", "FEINT"];
-        const aiStats = WesterosEngine.ModifierEngine.getDerivedStats(cs.p2);
-        
-        let aiChoice = "STRIKE";
-        const aiAlignment = WesterosEngine.DB.Alignments[cs.p2.alignment];
-        
-        // Logical AI maneuver rules
-        if (cs.p2Stamina < 30) {
-            aiChoice = "DEFEND";
-        } else if (aiAlignment.name.includes("Evil") || cs.p2.traits.includes("AMBITIOUS")) {
-            aiChoice = Math.random() < 0.6 ? "STRIKE" : "FEINT";
-        } else {
-            aiChoice = aiChoices[Math.floor(Math.random() * aiChoices.length)];
-        }
-
-        const logBox = document.getElementById("duel-combat-log");
-        let roundLog = `<div style="border-top: 1px dashed var(--color-border-dim); margin-top: 5px; padding-top: 5px; color: var(--color-gold-bright);">--- ROUND ${cs.round} ---</div>`;
-
-        // Resolve choices interaction
-        let p1Dmg = 0;
-        let p2Dmg = 0;
-        let p1StamCost = 15;
-        let p2StamCost = 15;
-
-        const p1Prowess = WesterosEngine.ModifierEngine.getDerivedStats(cs.p1).prowess;
-        const p2Prowess = WesterosEngine.ModifierEngine.getDerivedStats(cs.p2).prowess;
-
-        // Player actions logic
-        if (playerChoice === "STRIKE") {
-            p1Dmg = Math.round(p1Prowess * 0.8) + (Math.floor(Math.random() * 10) + 5);
-            p1StamCost = 25;
-            roundLog += `<div><strong>${cs.p1.name}</strong> launches a heavy offensive strike!</div>`;
-        } else if (playerChoice === "DEFEND") {
-            p1StamCost = -10; // Recovers stamina
-            roundLog += `<div><strong>${cs.p1.name}</strong> adopts a defensive guard, conserving energy.</div>`;
-        } else if (playerChoice === "FEINT") {
-            p1Dmg = Math.round(p1Prowess * 0.5) + (Math.floor(Math.random() * 5) + 3);
-            p1StamCost = 15;
-            roundLog += `<div><strong>${cs.p1.name}</strong> fakes high, attempting to slip past defenses.</div>`;
-        }
-
-        // AI actions logic
-        if (aiChoice === "STRIKE") {
-            p2Dmg = Math.round(p2Prowess * 0.8) + (Math.floor(Math.random() * 10) + 5);
-            p2StamCost = 25;
-            roundLog += `<div><strong>${cs.p2.name}</strong> lunges forward with a high swing!</div>`;
-        } else if (aiChoice === "DEFEND") {
-            p2StamCost = -10;
-            roundLog += `<div><strong>${cs.p2.name}</strong> blocks carefully with their shield.</div>`;
-        } else if (aiChoice === "FEINT") {
-            p2Dmg = Math.round(p2Prowess * 0.5) + (Math.floor(Math.random() * 5) + 3);
-            p2StamCost = 15;
-            roundLog += `<div><strong>${cs.p2.name}</strong> shifts weight quickly to deceive.</div>`;
-        }
-
-        // Apply tactical interaction counters
-        if (playerChoice === "DEFEND" && aiChoice === "STRIKE") {
-            p2Dmg = Math.max(0, Math.round(p2Dmg * 0.2)); // Defend counter-strikes
-            roundLog += `<div style="color: var(--color-text-green);">${cs.p1.name} perfectly blocked the strike!</div>`;
-        }
-        if (aiChoice === "DEFEND" && playerChoice === "STRIKE") {
-            p1Dmg = Math.max(0, Math.round(p1Dmg * 0.2));
-            roundLog += `<div style="color: var(--color-text-red);">${cs.p2.name} blocked the blow easily!</div>`;
-        }
-        if (playerChoice === "FEINT" && aiChoice === "DEFEND") {
-            p1Dmg = Math.round(p1Dmg * 1.5); // Feints bypass defense
-            roundLog += `<div style="color: var(--color-text-green);">${cs.p1.name}'s feint completely fooled the defender!</div>`;
-        }
-        if (aiChoice === "FEINT" && playerChoice === "DEFEND") {
-            p2Dmg = Math.round(p2Dmg * 1.5);
-            roundLog += `<div style="color: var(--color-text-red);">${cs.p2.name}'s feint penetrated the block!</div>`;
-        }
-
-        // Resolve stamina exhaustion
-        if (cs.p1Stamina < p1StamCost) {
-            p1Dmg = Math.round(p1Dmg * 0.4);
-            roundLog += `<div style="color: var(--color-text-dark);">${cs.p1.name} is completely exhausted, dealing minimal damage!</div>`;
-        }
-        if (cs.p2Stamina < p2StamCost) {
-            p2Dmg = Math.round(p2Dmg * 0.4);
-            roundLog += `<div style="color: var(--color-text-dark);">${cs.p2.name} gasps for air, unable to strike with power!</div>`;
-        }
-
-        // Commit modifications
-        cs.p1Stamina = Math.max(0, Math.min(100, cs.p1Stamina - p1StamCost));
-        cs.p2Stamina = Math.max(0, Math.min(100, cs.p2Stamina - p2StamCost));
-
-        if (p1Dmg > 0) {
-            cs.p2HP = Math.max(0, cs.p2HP - p1Dmg);
-            roundLog += `<div style="color: var(--color-text-green);">${cs.p2.name} suffers ${p1Dmg} damage!</div>`;
-        }
-        if (p2Dmg > 0) {
-            cs.p1HP = Math.max(0, cs.p1HP - p2Dmg);
-            roundLog += `<div style="color: var(--color-text-red);">${cs.p1.name} suffers ${p2Dmg} damage!</div>`;
-        }
-
-        logBox.innerHTML += roundLog;
-        logBox.scrollTop = logBox.scrollHeight;
-
-        this.updateDuelStatsUI();
-        cs.round++;
-
-        // Evaluate victory metrics
-        if (cs.p1HP <= 0 || cs.p2HP <= 0) {
-            this.concludeDuel();
-        }
-    },
-
-    concludeDuel: function() {
-        const cs = this.combatState;
-        const logBox = document.getElementById("duel-combat-log");
-        let msg = "";
-
-        if (cs.p1HP <= 0 && cs.p2HP <= 0) {
-            msg = "Both fighters collapse simultaneously! Double defeat!";
-            this.applyDuelOutcome(cs.p1, "wound");
-            this.applyDuelOutcome(cs.p2, "wound");
-        } else if (cs.p1HP <= 0) {
-            msg = `${cs.p2.name} defeats you in combat!`;
-            this.applyDuelOutcome(cs.p1, "defeat");
-            this.applyDuelOutcome(cs.p2, "victory");
-        } else {
-            msg = `Victory! You have defeated ${cs.p2.name}!`;
-            this.applyDuelOutcome(cs.p1, "victory");
-            this.applyDuelOutcome(cs.p2, "defeat");
-        }
-
-        logBox.innerHTML += `<div style="color: var(--color-gold); font-weight: bold; margin-top: 10px;">${msg}</div>`;
-        
-        // Dynamic controls update
-        document.getElementById("duel-choices-container").innerHTML = `
-            <button style="width: 100%;" onclick="document.getElementById('duel-modal').style.display='none'; WesterosEngine.UI.updateInterface();">Exit Court Yard</button>
-        `;
-    },
-
-    applyDuelOutcome: function(character, status) {
-        if (status === "defeat") {
-            character.prestige = Math.max(0, character.prestige - 50);
-            // 20% death probability, 50% wound probability
-            const roll = Math.random();
-            if (roll < 0.20) {
-                alert(`[CASUALTY REPORT] ${character.name} suffered a fatal injury during the duel and has died!`);
-                delete WesterosEngine.State.characters[character.id];
-                WesterosEngine.IntrigueEngine.handleInheritance(character);
-            } else if (roll < 0.70) {
-                alert(`[INJURY REPORT] ${character.name} has been heavily wounded in combat! Modifiers applied.`);
-                // Mutate traits to add injury penalties
-                if (!character.traits.includes("SLOW")) character.traits.push("SLOW");
-            }
-        } else if (status === "victory") {
-            character.prestige += 75;
-            character.gold += 30;
-        }
-    }
-};
-
-// ============================================================================
-// 3. CHILD EDUCATION SYSTEM
-// ============================================================================
-WesterosEngine.EducationEngine = {
-    activeChildId: null,
-
-    /**
-     * Launches the dynamic interactive setup overlay to assign guardians.
-     */
-    openEducationAssignment: function(childId) {
-        this.activeChildId = childId;
-        const child = WesterosEngine.State.characters[childId];
-        if (!child) return;
-
-        WesterosEngine.UI.injectPart3Elements();
-        document.getElementById("edu-child-desc").innerText = `Assign tutor & specify study focus for ${child.name}. This will direct dynamic growth factors until they graduate at age 16.`;
-
-        // Fetch candidate guardians (Must be adult members of same house/realm)
-        const select = document.getElementById("edu-guardian-select");
-        select.innerHTML = "";
-
-        Object.values(WesterosEngine.State.characters).forEach(c => {
-            if (c.age >= 16 && c.id !== childId) {
-                const opt = document.createElement("option");
-                opt.value = c.id;
-                opt.innerText = `${c.name} (Martial: ${c.baseStats.martial}, Stewardship: ${c.baseStats.stewardship})`;
-                select.appendChild(opt);
-            }
-        });
-
-        document.getElementById("education-modal").style.display = "flex";
-    },
-
-    confirmAssignment: function() {
-        const child = WesterosEngine.State.characters[this.activeChildId];
-        const tutorId = document.getElementById("edu-guardian-select").value;
-        const focus = document.getElementById("edu-focus-select").value;
-
-        if (!child || !tutorId) return;
-
-        child.educationGuardianId = tutorId;
-        child.educationFocus = focus;
-
-        alert(`[LINEAGE DIRECTIVE] ${child.name} is now the ward of tutor ${WesterosEngine.State.characters[tutorId].name}. Focus: ${focus}.`);
-        document.getElementById("education-modal").style.display = "none";
-        WesterosEngine.UI.updateInterface();
-    },
-
-    /**
-     * Executes yearly educational development ticks on all minors in the system.
-     */
-    processYearlyEducationTick: function() {
-        Object.values(WesterosEngine.State.characters).forEach(child => {
-            if (child.age >= 6 && child.age < 16) {
-                // If guardian isn't assigned, automatically assign the house head as fallback
-                if (!child.educationGuardianId && child.houseId) {
-                    const head = Object.values(WesterosEngine.State.characters).find(c => c.houseId === child.houseId && c.fatherId === null);
-                    if (head) {
-                        child.educationGuardianId = head.id;
-                        child.educationFocus = "MARTIAL"; // Default
+                    // If the deceased had dynamic titles, pass inheritance
+                    this.handleInheritance(target);
+                } else if (scheme.type === "seduction") {
+                    alert(`[INTRIGUE OUTCOME] Seduction succeeded! ${actor.name} and ${target.name} are now secret lovers.`);
+                    
+                    // Create romance modifiers / pregnancy chance triggers
+                    if (actor.gender !== target.gender) {
+                        this.triggerPregnancyCheck(actor, target);
                     }
                 }
+            },
 
-                // Execute dynamic stat improvements
-                if (child.educationFocus) {
-                    const guardian = WesterosEngine.State.characters[child.educationGuardianId];
-                    const gSkills = guardian ? guardian.baseStats : { diplomacy: 10, martial: 10, stewardship: 10, intrigue: 10, learning: 10 };
+            resolveSchemeFailure: function(scheme, actor, target) {
+                alert(`[SCHEME FOILED] The dynamic plot orchestrations of ${actor.name} against ${target.name} fell apart and were discovered!`);
+                // Apply major relational impact
+                target.prestige -= 20;
+            },
+
+            /**
+             * Resolves inheritance lines when characters die dynamically.
+             */
+            handleInheritance: function(deceased) {
+                if (!deceased.houseId) return;
+
+                // Simple Primogeniture (Eldest child inheriting, then younger, then spouse, else family)
+                const children = deceased.childrenIds.map(id => WesterosEngine.State.characters[id]).filter(Boolean);
+                const livingChildren = children.filter(c => c.age > 0);
+
+                if (livingChildren.length > 0) {
+                    // Sort by age descending
+                    livingChildren.sort((a, b) => b.age - a.age);
+                    const heir = livingChildren[0];
                     
-                    // Logic calculations: chance to gain stat is influenced by tutor's matching stat & child traits
-                    let chance = 0.25 + (gSkills[child.educationFocus.toLowerCase()] * 0.02);
-                    if (child.traits.includes("GENIUS")) chance += 0.15;
+                    // Inherit assets
+                    heir.gold += deceased.gold;
+                    heir.prestige += 100;
+                    
+                    // Re-assign vassals
+                    heir.vassals = [...heir.vassals, ...deceased.vassals];
 
-                    if (Math.random() < chance) {
-                        const targetKey = child.educationFocus.toLowerCase();
-                        child.baseStats[targetKey]++;
+                    alert(`[DYNASTY SUCCESSION] ${heir.name} has inherited the seat of deceased relative ${deceased.name}!`);
+                }
+            },
+
+            /**
+             * Manages fertilization check, pregnancy duration, birth mutations, and bastards.
+             */
+            triggerPregnancyCheck: function(male, female) {
+                let baseChance = 0.35;
+                if (female.traits.includes("BEAUTIFUL")) baseChance += 0.15;
+                if (female.traits.includes("UGLY")) baseChance -= 0.10;
+
+                if (Math.random() < baseChance) {
+                    const preg = {
+                        id: "preg_" + Math.random().toString(36).substring(2, 11),
+                        motherId: female.id,
+                        fatherId: male.id,
+                        monthsRemaining: 9
+                    };
+                    WesterosEngine.State.pregnancies.push(preg);
+                    if (female.isPlayer || male.isPlayer) {
+                        alert(`[DYNASTY UPDATE] A pregnancy has been confirmed within your lineage!`);
                     }
                 }
-            } else if (child.age === 16 && child.educationFocus) {
-                // Graduating Phase: Assign final education trait
-                this.graduateChild(child);
+            },
+
+            processPregnanciesTick: function() {
+                const completed = [];
+                WesterosEngine.State.pregnancies.forEach((preg, idx) => {
+                    preg.monthsRemaining--;
+                    if (preg.monthsRemaining <= 0) {
+                        this.resolveBirth(preg);
+                        completed.push(idx);
+                    }
+                });
+
+                // Remove delivered pregnancies
+                WesterosEngine.State.pregnancies = WesterosEngine.State.pregnancies.filter((_, idx) => !completed.includes(idx));
+            },
+
+            resolveBirth: function(preg) {
+                const mother = WesterosEngine.State.characters[preg.motherId];
+                const father = WesterosEngine.State.characters[preg.fatherId];
+                if (!mother || !father) return;
+
+                const babyDNA = WesterosEngine.DNAEngine.breed(father.dna, mother.dna);
+                
+                // Define bastard status (if parents are not married)
+                const isBastard = mother.spouseId !== father.id;
+
+                const baby = WesterosEngine.CharacterEngine.createCharacter({
+                    gender: Math.random() < 0.5 ? "male" : "female",
+                    age: 0,
+                    houseId: isBastard ? null : (father.houseId || mother.houseId),
+                    dna: babyDNA,
+                    fatherId: father.id,
+                    motherId: mother.id,
+                    religion: mother.religion,
+                    culture: mother.culture
+                });
+
+                if (isBastard) {
+                    baby.name += " Stone"; // default bastard surname modifier
+                }
+
+                WesterosEngine.CharacterEngine.registerCharacter(baby);
+                mother.childrenIds.push(baby.id);
+                father.childrenIds.push(baby.id);
+
+                if (mother.isPlayer || father.isPlayer) {
+                    alert(`[REALM BIRTH EVENT] A child has been born! Name assigned: ${baby.name}. Bastard Status: ${isBastard ? 'Yes' : 'No'}.`);
+                }
+            },
+
+            /**
+             * Resolves domestic peasant or vassal military uprisings.
+             */
+            triggerRevoltEvaluation: function(vassal) {
+                const opinion = WesterosEngine.InteractionEngine.getOpinionOf(vassal, WesterosEngine.State.characters[vassal.liegeId]);
+                if (opinion < -50 && Math.random() < 0.15) {
+                    alert(`[REVOLT WARNING] Lord ${vassal.name} is leading a dynamic rebellion faction due to low administrative opinion!`);
+                    // Creates dynamic war state between vassal and liege
+                    this.declareRebellion(vassal);
+                }
+            },
+
+            declareRebellion: function(rebel) {
+                const activeWar = {
+                    id: "war_" + Math.random().toString(36).substring(2, 11),
+                    attackerId: rebel.id,
+                    defenderId: rebel.liegeId,
+                    warscore: 0,
+                    duration: 0
+                };
+                WesterosEngine.State.activeWars.push(activeWar);
             }
-        });
-    },
-
-    graduateChild: function(child) {
-        const focus = child.educationFocus;
-        const guardian = WesterosEngine.State.characters[child.educationGuardianId];
-        
-        let rating = 1;
-        let rollVal = Math.floor(Math.random() * 100);
-
-        // Modify roll with skills and traits
-        if (guardian) {
-            rollVal += guardian.baseStats[focus.toLowerCase()] * 2;
-        }
-        if (child.traits.includes("GENIUS")) rollVal += 20;
-
-        if (rollVal > 80) rating = 4;
-        else if (rollVal > 55) rating = 3;
-        else if (rollVal > 30) rating = 2;
-
-        let eduTraitId = "";
-        if (focus === "MARTIAL") eduTraitId = "MARTIAL_4"; // fallback to pre-defined brilliant strategist in baseline DB
-        else if (focus === "DIPLOMACY") eduTraitId = "DIPLOMACY_4";
-        else if (focus === "STEWARDSHIP") eduTraitId = "STEWARDSHIP_4";
-        else if (focus === "INTRIGUE") eduTraitId = "INTRIGUE_4";
-        else eduTraitId = "DIPLOMACY_4"; // fallback default
-
-        child.traits.push(eduTraitId);
-        child.educationFocus = null; // Mark completed
-
-        if (child.isPlayer || (child.houseId && child.houseId === WesterosEngine.State.characters[WesterosEngine.State.playerCharacterId].houseId)) {
-            alert(`[GRADUATION REPORT] Your ward ${child.name} has come of age! They graduated with high distinction.`);
-        }
-    }
-};
-
-// ============================================================================
-// 4. DYNASTY TREE VISUAL NAVIGATION ENGINE
-// ============================================================================
-WesterosEngine.UI.showDynastyTree = function(houseId) {
-    this.injectPart3Elements();
-    const container = document.getElementById("dynasty-tree-container");
-    container.innerHTML = "";
-
-    const house = WesterosEngine.State.houses[houseId];
-    if (!house) return;
-
-    document.getElementById("dynasty-modal").style.display = "flex";
-
-    // Locate the ancestral dynasty head (patriarch)
-    const head = Object.values(WesterosEngine.State.characters).find(c => c.houseId === houseId && c.fatherId === null);
-    if (!head) {
-        container.innerHTML = `<div style="color: var(--color-text-dark); margin: auto;">No living ancestral tree data available for House ${house.name}.</div>`;
-        return;
-    }
-
-    // Build functional recursive DOM representations
-    const plotTree = (char, parentElement) => {
-        const node = document.createElement("div");
-        node.style.display = "flex";
-        node.style.flexDirection = "column";
-        node.style.alignItems = "center";
-        node.style.margin = "10px";
-
-        const card = document.createElement("div");
-        card.className = "house-card";
-        card.style.minWidth = "110px";
-        card.style.border = char.isPlayer ? "2px solid var(--color-gold-bright)" : "1px solid var(--color-border)";
-        card.style.background = "#181715";
-        card.innerHTML = `
-            <div style="font-size: 1.2rem;">${char.gender === "male" ? "👨" : "👩"}</div>
-            <div style="font-weight: bold; font-size: 0.8rem; color: var(--color-gold);">${char.name}</div>
-            <div style="font-size: 0.70rem; color: var(--color-text-dark);">Age: ${char.age}</div>
-        `;
-        
-        card.onclick = () => {
-            document.getElementById("dynasty-modal").style.display = "none";
-            WesterosEngine.UI.inspectCharacter(char.id);
         };
 
-        node.appendChild(card);
+        // ============================================================================
+        // 4. ECONOMY, DEVELOPMENT, AND BUILDING CONSTRUCTIONS
+        // ============================================================================
+        WesterosEngine.EconomyEngine = {
+            /**
+             * Commences infrastructure construction at a local holding.
+             */
+            startConstruction: function(provinceId, buildingTypeId, character) {
+                const province = WesterosEngine.State.provinces[provinceId];
+                const bType = WesterosEngine.DB.BuildingTypes[buildingTypeId];
 
-        // Children layout branch
-        if (char.childrenIds && char.childrenIds.length > 0) {
-            const branchCont = document.createElement("div");
-            branchCont.style.display = "flex";
-            branchCont.style.flexDirection = "row";
-            branchCont.style.marginTop = "15px";
-            branchCont.style.borderTop = "1px solid var(--color-border-dim)";
-
-            char.childrenIds.forEach(cid => {
-                const child = WesterosEngine.State.characters[cid];
-                if (child) {
-                    plotTree(child, branchCont);
+                if (!province || !bType) return false;
+                if (character.gold < bType.cost) {
+                    return false;
                 }
-            });
-            node.appendChild(branchCont);
-        }
 
-        parentElement.appendChild(node);
-    };
+                // Spend resources
+                character.gold -= bType.cost;
 
-    plotTree(head, container);
-};
+                province.activeConstruction = {
+                    buildingTypeId: buildingTypeId,
+                    monthsRemaining: bType.buildTime
+                };
 
-// ============================================================================
-// 5. THE REALM LAW MANAGEMENT SYSTEM
-// ============================================================================
-WesterosEngine.LawEngine = {
-    // Law categories and active modifiers
-    Laws: {
-        succession: {
-            activeValue: "primogeniture",
-            options: {
-                primogeniture: { name: "Primogeniture", desc: "Eldest child inherits everything. Dynamic high stability.", modifiers: { vassal_opinion: 5, domain_limit: 1 } },
-                gavelkind: { name: "Gavelkind", desc: "Titles divided evenly. Destabilizing on succession.", modifiers: { vassal_opinion: 15, domain_limit: 2 } },
-                ultimogeniture: { name: "Ultimogeniture", desc: "Youngest child inherits assets.", modifiers: { vassal_opinion: -10, domain_limit: 0 } }
+                return true;
+            },
+
+            /**
+             * Progresses building work on turns.
+             */
+            processConstructionTick: function() {
+                Object.values(WesterosEngine.State.provinces).forEach(prov => {
+                    if (prov.activeConstruction) {
+                        prov.activeConstruction.monthsRemaining--;
+                        if (prov.activeConstruction.monthsRemaining <= 0) {
+                            // Completed!
+                            if (!prov.buildings) prov.buildings = [];
+                            prov.buildings.push(prov.activeConstruction.buildingTypeId);
+                            
+                            alert(`[INFRASTRUCTURE COMPLETED] ${WesterosEngine.DB.BuildingTypes[prov.activeConstruction.buildingTypeId].name} finished in ${prov.name}!`);
+                            prov.activeConstruction = null;
+                        }
+                    }
+                });
             }
-        },
-        gender: {
-            activeValue: "agnatic",
-            options: {
-                agnatic: { name: "Agnatic", desc: "Only males inherit dynamic titles.", modifiers: { vassal_opinion: 5 } },
-                cognatic: { name: "Cognatic", desc: "Equal preference across lines.", modifiers: { vassal_opinion: -5 } }
-            }
-        },
-        authority: {
-            activeValue: "medium",
-            options: {
-                low: { name: "Autonomous Vassals", desc: "Vassals behave freely. Poor revenue.", modifiers: { tax_mult: -0.15, vassal_opinion: 15 } },
-                medium: { name: "Regulated Authority", desc: "Sufficient balance.", modifiers: { tax_mult: 0.05, vassal_opinion: 0 } },
-                high: { name: "Absolute Crown Authority", desc: "Total central control. High rebellion risk.", modifiers: { tax_mult: 0.25, vassal_opinion: -20, intrigue_defense: 0.15 } }
-            }
-        }
-    },
+        };
 
-    setLaw: function(category, value) {
-        if (this.Laws[category] && this.Laws[category].options[value]) {
-            this.Laws[category].activeValue = value;
-            alert(`[REALM CONSTITUTIONAL DECREE] ${category.toUpperCase()} has been transitioned to: ${this.Laws[category].options[value].name}.`);
+        // ============================================================================
+        // 5. THE ACTIVE DIPLOMACY ENGINE
+        // ============================================================================
+        WesterosEngine.DiplomacyEngine = {
+            /**
+             * Executes alliance bond through marriage or contracts.
+             */
+            proposeMarriageAlliance: function(actor, target) {
+                const check = WesterosEngine.InteractionEngine.calculateAcceptance("marry", actor, target);
+                if (check.total >= 50) {
+                    actor.spouseId = target.id;
+                    target.spouseId = actor.id;
+                    return { success: true, log: `Marriage alliance consolidated between ${actor.name} and ${target.name}!` };
+                }
+                return { success: false, log: `Proposal rejected by ${target.name}. Reason:\n${check.breakdown}` };
+            },
+
+            /**
+             * Attempts peaceful vassalization.
+             */
+            proposeVassalization: function(actor, target) {
+                const check = WesterosEngine.InteractionEngine.calculateAcceptance("vassalize", actor, target);
+                if (check.total >= 60) {
+                    target.liegeId = actor.id;
+                    actor.vassals.push(target.id);
+                    return { success: true, log: `${target.name} has formally sworn allegiance as your vassal.` };
+                }
+                return { success: false, log: `${target.name} refused to bend the knee. Reason:\n${check.breakdown}` };
+            },
+
+            /**
+             * Enhances opinion with gold gifts.
+             */
+            sendDiplomaticGift: function(actor, target, amount = 100) {
+                if (actor.gold < amount) return false;
+                actor.gold -= amount;
+                
+                // Dynamic increase in target's opinion toward actor
+                target.gold += amount;
+                target.prestige += 10;
+                
+                return true;
+            }
+        };
+
+        // ============================================================================
+        // 6. HIGH-LEVEL DYNAMIC AI DECISION ENGINE
+        // ============================================================================
+        WesterosEngine.AIEngine = {
+            /**
+             * Evaluates status and executes logical steps for every NPC.
+             */
+            evaluateAllNPCs: function() {
+                Object.values(WesterosEngine.State.characters).forEach(character => {
+                    if (character.isPlayer || character.age < 16) return;
+
+                    const alignment = WesterosEngine.DB.Alignments[character.alignment];
+                    const derived = WesterosEngine.ModifierEngine.getDerivedStats(character);
+
+                    // 1. Marriage Evaluator
+                    if (!character.spouseId) {
+                        this.evaluateMarriageDecision(character, alignment);
+                    }
+
+                    // 2. Build construction and upgrades
+                    if (character.gold > 200) {
+                        this.evaluateInfrastructureDecision(character);
+                    }
+
+                    // 3. Dynamic Warfare Decision (Ambitious / Evil NPCs)
+                    if (alignment && alignment.aiWeights.aggressiveWar > 1.2 && Math.random() < 0.1) {
+                        this.evaluateAggressiveWarDecision(character);
+                    }
+
+                    // 4. Scheme & Assassination Evaluator
+                    if (alignment && alignment.aiWeights.assassinate > 1.0 && Math.random() < 0.05) {
+                        this.evaluateIntrigueDecision(character, alignment);
+                    }
+                });
+            },
+
+            evaluateMarriageDecision: function(npc, alignment) {
+                // Find single NPCs of opposite gender
+                const candidates = Object.values(WesterosEngine.State.characters).filter(c => 
+                    !c.spouseId && 
+                    c.gender !== npc.gender && 
+                    c.age >= 16 && 
+                    c.id !== npc.id
+                );
+
+                if (candidates.length === 0) return;
+
+                // Choose high rank or matching traits
+                const target = candidates[Math.floor(Math.random() * candidates.length)];
+                const res = WesterosEngine.DiplomacyEngine.proposeMarriageAlliance(npc, target);
+                
+                if (res.success) {
+                    console.log(`[AI DECISION] ${res.log}`);
+                }
+            },
+
+            evaluateInfrastructureDecision: function(npc) {
+                // Find a province matching this NPC's house
+                const provs = Object.values(WesterosEngine.State.provinces).filter(p => p.house === npc.houseId && !p.activeConstruction);
+                if (provs.length === 0) return;
+
+                const targetProv = provs[0];
+                const bKeys = Object.keys(WesterosEngine.DB.BuildingTypes);
+                const randomBuilding = bKeys[Math.floor(Math.random() * bKeys.length)];
+
+                const success = WesterosEngine.EconomyEngine.startConstruction(targetProv.id, randomBuilding, npc);
+                if (success) {
+                    console.log(`[AI ECONOMY] Lord ${npc.name} started building ${WesterosEngine.DB.BuildingTypes[randomBuilding].name} at ${targetProv.name}.`);
+                }
+            },
+
+            evaluateAggressiveWarDecision: function(npc) {
+                // Find neighbor provinces held by foreign houses
+                const targetProvs = Object.values(WesterosEngine.State.provinces).filter(p => p.house !== npc.houseId);
+                if (targetProvs.length === 0) return;
+
+                const selectedProv = targetProvs[Math.floor(Math.random() * targetProvs.length)];
+                const defenderHouse = WesterosEngine.State.houses[selectedProv.house];
+                if (!defenderHouse) return;
+
+                const defenderLord = Object.values(WesterosEngine.State.characters).find(c => c.houseId === defenderHouse.id && c.fatherId === null);
+                if (!defenderLord) return;
+
+                // Declare dynamic conflict state
+                const newWar = {
+                    id: "war_" + Math.random().toString(36).substring(2, 11),
+                    attackerId: npc.id,
+                    defenderId: defenderLord.id,
+                    targetProvinceId: selectedProv.id,
+                    warscore: 0,
+                    duration: 0
+                };
+
+                WesterosEngine.State.activeWars.push(newWar);
+                alert(`[WAR DECLARED] Lord ${npc.name} of House ${npc.houseId} has declared war against ${defenderLord.name} for control of ${selectedProv.name}!`);
+            },
+
+            evaluateIntrigueDecision: function(npc, alignment) {
+                // Find rivals or characters with high power to neutralize
+                const potentialVictims = Object.values(WesterosEngine.State.characters).filter(c => c.id !== npc.id && c.houseId !== npc.houseId);
+                if (potentialVictims.length === 0) return;
+
+                const victim = potentialVictims[Math.floor(Math.random() * potentialVictims.length)];
+                WesterosEngine.IntrigueEngine.startScheme("murder", npc.id, victim.id);
+            }
+        };
+
+        // ============================================================================
+        // 7. TICK HOOKS OVERRIDE FOR WORLD ENGINE
+        // ============================================================================
+        // We override and extend the original game turn mechanics to dynamically run Part 2 subsystems
+        const originalPassMonth = WesterosEngine.GameLoop.passMonth;
+
+        WesterosEngine.GameLoop.passMonth = function() {
+            // 1. Run core logic
+            originalPassMonth.call(WesterosEngine.GameLoop);
+
+            // 2. Run Part 2 ticks
+            WesterosEngine.IntrigueEngine.processSchemesTick();
+            WesterosEngine.IntrigueEngine.processPregnanciesTick();
+            WesterosEngine.EconomyEngine.processConstructionTick();
+
+            // 3. Process high quality AI actions
+            WesterosEngine.AIEngine.evaluateAllNPCs();
+
+            // 4. Update the active UI
             WesterosEngine.UI.updateInterface();
-        }
-    },
-
-    getLawModifiers: function(modKey) {
-        let total = 0;
-        let mult = 1.0;
-
-        Object.values(this.Laws).forEach(lawCat => {
-            const currentOption = lawCat.options[lawCat.activeValue];
-            if (currentOption && currentOption.modifiers && currentOption.modifiers[modKey] !== undefined) {
-                const val = currentOption.modifiers[modKey];
-                if (modKey.endsWith("_mult")) {
-                    mult += val;
-                } else {
-                    total += val;
-                }
-            }
-        });
-
-        return { total, mult };
-    }
-};
-
-// Hook Law modifiers directly into the core ModifierEngine
-const originalEvaluateModifier = WesterosEngine.ModifierEngine.evaluate;
-WesterosEngine.ModifierEngine.evaluate = function(character, modKey, baseValue) {
-    let raw = originalEvaluateModifier.call(WesterosEngine.ModifierEngine, character, modKey, baseValue);
-
-    // Apply laws additions and multipliers
-    if (character && character.isPlayer) {
-        const lawMod = WesterosEngine.LawEngine.getLawModifiers(modKey);
-        if (modKey.endsWith("_mult")) {
-            raw = raw * lawMod.mult;
-        } else {
-            raw = (raw + lawMod.total);
-        }
-    }
-
-    return raw;
-};
-
-// ============================================================================
-// 6. MULTIPLAYER PEER CONNECTION & COMMAND SYNC
-// ============================================================================
-WesterosEngine.MultiplayerSync = {
-    commandQueue: [],
-
-    /**
-     * Executes local command, then queues it for serialization or transmits it.
-     */
-    processCommand: function(actionType, payload) {
-        const cmd = {
-            id: "cmd_" + Math.random().toString(36).substring(2, 11),
-            action: actionType,
-            data: payload,
-            timestamp: Date.now()
         };
 
-        this.commandQueue.push(cmd);
-        this.executeCommandLocally(cmd);
+        console.log("Westeros Grand Strategy Engine - Part 2 Modules Loaded Successfully.");
+    </script>
 
-        if (WesterosEngine.Multiplayer.isMultiplayer) {
-            // In complete implementation, send cmd through Peer RTC connection data channels
-            console.log(`[NET SYNC] Transmitting Command Frame: ${cmd.action}`);
-        }
-    },
+    <script>
+        /**
+         * WESTEROS GRAND STRATEGY ENGINE - PART 3
+         * This module extends the core WesterosEngine with complete implementations of:
+         * 1. An Interactive Phase-Based Dueling Loop (Stances, Maneuvers, Injuries, and Fatalities)
+         * 2. Child Education System (Guardian assignment, Focus selection, Yearly events, and Graduation)
+         * 3. A Visual Dynasty Tree Rendering Engine (Dynamic hierarchy plotting)
+         * 4. Province Management, Construction, Development, and Population UI Upgrades
+         * 5. Dynamic Laws Panel (Geopolitical legislation: tax levels, levy requirements, succession)
+         * 6. Multiplayer Peer Sync Network Simulation (Command mirroring loop)
+         */
 
-    executeCommandLocally: function(cmd) {
-        switch (cmd.action) {
-            case "START_CONSTRUCTION":
-                WesterosEngine.EconomyEngine.startConstruction(cmd.data.provId, cmd.data.bId, WesterosEngine.State.characters[cmd.data.charId]);
-                break;
-            case "SET_LAW":
-                WesterosEngine.LawEngine.setLaw(cmd.data.category, cmd.data.value);
-                break;
-            case "DECLARATION_OF_WAR":
-                // Standard war tracking
-                break;
-        }
-    }
-};
-
-// ============================================================================
-// 7. TICK HOOKS OVERRIDE FOR PART 3 UPDATES
-// ============================================================================
-const part2PassMonth = WesterosEngine.GameLoop.passMonth;
-
-WesterosEngine.GameLoop.passMonth = function() {
-    // 1. Run earlier processes
-    part2PassMonth.call(WesterosEngine.GameLoop);
-
-    // 2. Perform Yearly Education progress cycles
-    if (WesterosEngine.State.currentMonth === 1) {
-        WesterosEngine.EducationEngine.processYearlyEducationTick();
-    }
-};
-
-// Hook Dynasty button clicking into custom layout elements
-WesterosEngine.UI.switchSidebarTab = function(tabId) {
-    document.querySelectorAll(".tab-panel-elem").forEach(el => el.style.display = "none");
-    document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.remove("active"));
-
-    const tabElem = document.getElementById(`sidebar-tab-${tabId}`);
-    if (tabElem) tabElem.style.display = "block";
-    event.target.classList.add("active");
-};
-
-// Override inspect character UI bindings to enable Part 3 links
-const originalInspectCharacter = WesterosEngine.UI.inspectCharacter;
-WesterosEngine.UI.inspectCharacter = function(charId) {
-    originalInspectCharacter.call(this, charId);
-
-    const char = WesterosEngine.State.characters[charId];
-    if (!char) return;
-
-    // Attach Dynasty visual layout linkage
-    if (char.houseId) {
-        const hLink = document.getElementById("inspect-fam-house");
-        hLink.onclick = () => WesterosEngine.UI.showDynastyTree(char.houseId);
-    }
-
-    // Append 'Educate ward' button if they are a child (Age 6 to 15) and player family
-    if (char.age >= 6 && char.age < 16) {
-        const actContainer = document.getElementById("inspect-actions-container");
-        const btn = document.createElement("button");
-        btn.innerText = "Assign Royal Tutor";
-        btn.onclick = () => WesterosEngine.EducationEngine.openEducationAssignment(char.id);
-        actContainer.appendChild(btn);
-        document.getElementById("interactions-block").style.display = "block";
-    }
-};
-
-console.log("Westeros Grand Strategy Engine - Part 3 Modules Loaded Successfully.");
-
-      /**
- * WESTEROS GRAND STRATEGY ENGINE - PART 4
- * This module completes the architecture of our Westeros Dynasty Simulator.
- * It delivers:
- * 1. Unified Action Dispatcher (Providing identical execution pipelines for player & AI to eliminate multiplayer desyncs)
- * 2. Deep Province Holding & City Owner Visual Panel ("When we click a city name, it takes us to building owner page")
- * 3. Factions & Vassal Civil War Engine (Liberty, Independence, Claimant factions, strength meters, ultimatums)
- * 4. In-Game Easily Editable Database Editor & Debug Panel (Enabling direct run-time modification of traits, modifiers, and items)
- * 5. Religion & Culture Statecraft Actions (Conversion, Assimilation, Piety/Prestige dynamic expenditures)
- * 6. Blacksmith Forge & Battlefield Looting Subsystem (Forging custom gear and plundering items from slain commanders)
- */
-
-// Establish namespace safety before appending
-if (typeof WesterosEngine === "undefined") {
-    throw new Error("WesterosEngine core (Parts 1-3) must be loaded before running Part 4.");
-}
-
-// ============================================================================
-// 1. INJECT UI FOR CITY PANEL, LAW PANEL, DEB COMPILER, AND FORGE
-// ============================================================================
-WesterosEngine.UI.injectPart4Elements = function() {
-    this.injectPart3Elements(); // Ensure prior modal nodes exist
-
-    // 1. Holding / Province City View Modal
-    if (!document.getElementById("city-modal")) {
-        const cityModal = document.createElement("div");
-        cityModal.id = "city-modal";
-        cityModal.className = "modal-overlay";
-        cityModal.innerHTML = `
-            <div class="modal-content panel" style="width: 550px; max-height: 85vh;">
-                <h2 id="city-title">Winterfell City</h2>
-                <div style="background: rgba(0,0,0,0.4); padding: 12px; border: 1px solid var(--color-border-dim); margin-bottom: 15px;">
-                    <div>Owner: <span id="city-owner-link" class="hyperlink" style="font-weight:bold;">Lord Stark</span></div>
-                    <div id="city-stats" style="font-size: 0.85rem; color: var(--color-text-dark); margin-top: 5px;">Development: 10 | Pop: 15,000 | Tax: +6.0/mo</div>
-                </div>
-                
-                <h3>Holding Upgrades</h3>
-                <div id="city-buildings-list" style="flex: 1; min-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px;">
-                    <!-- Upgrades and queue list -->
-                </div>
-
-                <div style="display: flex; gap: 10px;">
-                    <button style="flex: 1;" onclick="document.getElementById('city-modal').style.display='none'">Close</button>
-                </div>
-            </div>
-        `;
-        document.body.appendChild(cityModal);
-    }
-
-    // 2. Database Editor / Debug Console (Collapsible side-panel drawer)
-    if (!document.getElementById("db-editor-panel")) {
-        const dbEditor = document.createElement("div");
-        dbEditor.id = "db-editor-panel";
-        dbEditor.className = "panel";
-        dbEditor.style.position = "fixed";
-        dbEditor.style.bottom = "10px";
-        dbEditor.style.right = "10px";
-        dbEditor.style.width = "300px";
-        dbEditor.style.zIndex = "1000";
-        dbEditor.style.maxHeight = "400px";
-        dbEditor.style.overflowY = "auto";
-        dbEditor.style.display = "none";
-        dbEditor.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <h3 style="margin:0; font-size:1rem;">🔧 DB Modifier Editor</h3>
-                <button style="padding:2px 6px; font-size:0.7rem;" onclick="document.getElementById('db-editor-panel').style.display='none'">X</button>
-            </div>
-            <div class="input-group" style="margin-bottom:8px;">
-                <label style="font-size:0.8rem;">Target Modifier Key</label>
-                <select id="db-edit-trait-key" onchange="WesterosEngine.DatabaseEditor.loadTraitForEditing()">
-                    <!-- Populated dynamically with trait keys -->
-                </select>
-            </div>
-            <div class="input-group" style="margin-bottom:8px;">
-                <label style="font-size:0.8rem;">Stat Modifier Property</label>
-                <select id="db-edit-stat-key">
-                    <option value="stat_martial">Martial</option>
-                    <option value="stat_diplomacy">Diplomacy</option>
-                    <option value="stat_stewardship">Stewardship</option>
-                    <option value="stat_intrigue">Intrigue</option>
-                    <option value="stat_prowess">Prowess</option>
-                    <option value="stat_learning">Learning</option>
-                    <option value="vassal_opinion">Vassal Opinion</option>
-                </select>
-            </div>
-            <div class="input-group" style="margin-bottom:12px;">
-                <label style="font-size:0.8rem;">New Modifier Value</label>
-                <input type="number" id="db-edit-value" value="5" style="padding:4px;">
-            </div>
-            <button style="width:100%; padding:6px; font-size:0.85rem;" onclick="WesterosEngine.DatabaseEditor.saveDynamicModifier()">Commit DB Change</button>
-        `;
-        document.body.appendChild(dbEditor);
-
-        // Inject hotkey button into Main Game UI panel footer
-        const mapContainer = document.getElementById("game-map-container");
-        if (mapContainer) {
-            const devBtn = document.createElement("button");
-            devBtn.innerText = "Database Dev Editor";
-            devBtn.style.position = "absolute";
-            devBtn.style.bottom = "10px";
-            devBtn.style.right = "10px";
-            devBtn.style.zIndex = "10";
-            devBtn.onclick = () => {
-                const p = document.getElementById("db-editor-panel");
-                p.style.display = p.style.display === "none" ? "block" : "none";
-                WesterosEngine.DatabaseEditor.initSelector();
-            };
-            mapContainer.appendChild(devBtn);
-        }
-    }
-
-    // 3. Blacksmith Forge Modal Overlay
-    if (!document.getElementById("forge-modal")) {
-        const forgeModal = document.createElement("div");
-        forgeModal.id = "forge-modal";
-        forgeModal.className = "modal-overlay";
-        forgeModal.innerHTML = `
-            <div class="modal-content panel" style="width: 500px;">
-                <h2>Castle Armory & Blacksmith</h2>
-                <p style="font-size:0.85rem; color:var(--color-text-dark); margin-bottom:12px;">Commission ancestral weapons or crowns to elevate dynastic attributes and combat prowess.</p>
-                <div class="input-group" style="margin-bottom:10px;">
-                    <label>Select Item Category</label>
-                    <select id="forge-item-category">
-                        <option value="weapon">Valyrian Steel Sword (Weapon)</option>
-                        <option value="armor">Plated Breastplate (Armor)</option>
-                        <option value="crown">Dynastic Circlet (Crown)</option>
-                    </select>
-                </div>
-                <div class="input-group" style="margin-bottom:15px;">
-                    <label>Select Crafting Quality (Costly)</label>
-                    <select id="forge-item-quality">
-                        <option value="common">Common (Cost: 50 Gold)</option>
-                        <option value="rare">Rare (Cost: 120 Gold)</option>
-                        <option value="epic">Epic (Cost: 250 Gold)</option>
-                        <option value="legendary">Legendary Valyrian (Cost: 500 Gold)</option>
-                    </select>
-                </div>
-                <div style="display:flex; gap:10px;">
-                    <button style="flex:1;" onclick="document.getElementById('forge-modal').style.display='none'">Close</button>
-                    <button style="flex:1;" onclick="WesterosEngine.ItemForge.executePlayerCommission()">Forge Item</button>
-                </div>
-            </div>
-        `;
-        document.body.appendChild(forgeModal);
-
-        // Append a "Forge Blacksmith" button on the Character Equipment view in inspect panel
-        const invBlock = document.getElementById("inspect-inv-weapon").parentElement.parentElement;
-        if (invBlock) {
-            const forgeBtn = document.createElement("button");
-            forgeBtn.innerText = "Visit Blacksmith Forge";
-            forgeBtn.style.marginTop = "10px";
-            forgeBtn.style.width = "100%";
-            forgeBtn.onclick = () => {
-                const player = WesterosEngine.State.characters[WesterosEngine.State.playerCharacterId];
-                if (player) {
-                    document.getElementById("forge-modal").style.display = "flex";
-                }
-            };
-            invBlock.appendChild(forgeBtn);
-        }
-    }
-};
-
-// ============================================================================
-// 2. UNIFIED ACTION DISPATCHER (Peer & AI Determinism Subsystem)
-// ============================================================================
-WesterosEngine.ActionDispatcher = {
-    /**
-     * Dispatches any dynamic gameplay change.
-     * Guarantees that AI calculations and Player commands execute using the exact same path.
-     */
-    dispatch: function(actionType, payload) {
-        // Enforce safe local state tracking
-        WesterosEngine.MultiplayerSync.processCommand(actionType, payload);
-    },
-
-    executeAction: function(action) {
-        const p = action.data;
-        switch (action.action) {
-            case "UPGRADE_PROVINCE_BUILDING": {
-                const prov = WesterosEngine.State.provinces[p.provId];
-                const char = WesterosEngine.State.characters[p.charId];
-                if (prov && char) {
-                    WesterosEngine.EconomyEngine.startConstruction(p.provId, p.bId, char);
-                }
-                break;
-            }
-            case "CULTURAL_CONVERSION": {
-                const prov = WesterosEngine.State.provinces[p.provId];
-                const char = WesterosEngine.State.characters[p.charId];
-                if (prov && char && char.prestige >= 100) {
-                    char.prestige -= 100;
-                    prov.culture = char.culture;
-                    alert(`[STATECRAFT] ${char.name} has assimilated the populace of ${prov.name} into ${char.culture} customs.`);
-                }
-                break;
-            }
-            case "RELIGIOUS_CONVERSION": {
-                const prov = WesterosEngine.State.provinces[p.provId];
-                const char = WesterosEngine.State.characters[p.charId];
-                if (prov && char && char.piety >= 100) {
-                    char.piety -= 100;
-                    prov.religion = char.religion;
-                    alert(`[FAITH PROGRESS] ${prov.name} now formally recognizes the tenets of ${WesterosEngine.DB.Religions[char.religion].name}.`);
-                }
-                break;
-            }
-            case "FORGE_ITEM": {
-                const char = WesterosEngine.State.characters[p.charId];
-                if (char) {
-                    WesterosEngine.ItemForge.forgeItem(char, p.category, p.quality);
-                }
-                break;
-            }
-        }
-        WesterosEngine.UI.updateInterface();
-    }
-};
-
-// Override Multiplayer Sync engine execution pipeline for direct loop binding
-WesterosEngine.MultiplayerSync.executeCommandLocally = function(cmd) {
-    WesterosEngine.ActionDispatcher.executeAction(cmd);
-};
-
-// ============================================================================
-// 3. PROVINCE HOLDING & INTERACTIVE CITY PAGE
-// ============================================================================
-WesterosEngine.ProvinceEngine = {
-    activeProvinceId: null,
-
-    /**
-     * Renders detailed city owner page modal
-     */
-    showProvincePanel: function(provId) {
-        this.activeProvinceId = provId;
-        const prov = WesterosEngine.State.provinces[provId];
-        if (!prov) return;
-
-        WesterosEngine.UI.injectPart4Elements();
-
-        const house = WesterosEngine.State.houses[prov.house];
-        const owner = house ? Object.values(WesterosEngine.State.characters).find(c => c.houseId === house.id && c.fatherId === null) : null;
-
-        document.getElementById("city-modal").style.display = "flex";
-        document.getElementById("city-title").innerText = prov.name;
-
-        // "Click to city name, take to building owner character page" implementation
-        const link = document.getElementById("city-owner-link");
-        if (owner) {
-            link.innerText = owner.name + ` (House ${house.name})`;
-            link.onclick = () => {
-                document.getElementById("city-modal").style.display = "none";
-                WesterosEngine.UI.inspectCharacter(owner.id);
-            };
-        } else {
-            link.innerText = "Lowborn Peasantry";
-            link.onclick = null;
+        // Establish namespace safety before appending
+        if (typeof WesterosEngine === "undefined") {
+            throw new Error("WesterosEngine core must be loaded before running Part 3 expansion.");
         }
 
-        // Set Development & Pop details
-        const popValue = (prov.population || (Math.floor(Math.random() * 20) + 10) * 1000).toLocaleString();
-        const devValue = prov.development || Math.floor(Math.random() * 12) + 5;
-        prov.population = prov.population || parseInt(popValue.replace(/,/g, ""));
-        prov.development = prov.development || devValue;
-
-        document.getElementById("city-stats").innerText = `Development level: ${devValue} | Total Population: ${popValue} | Monthly Tax Base: +${prov.goldIncome} Gold`;
-
-        // Render upgrades
-        this.renderUpgradesList(prov, owner);
-    },
-
-    renderUpgradesList: function(prov, owner) {
-        const container = document.getElementById("city-buildings-list");
-        container.innerHTML = "";
-
-        if (!prov.buildings) prov.buildings = [];
-
-        Object.values(WesterosEngine.DB.BuildingTypes).forEach(b => {
-            const row = document.createElement("div");
-            row.style.background = "rgba(255,255,255,0.05)";
-            row.style.border = "1px solid var(--color-border-dim)";
-            row.style.padding = "10px";
-            row.style.display = "flex";
-            row.style.justifyContent = "space-between";
-            row.style.alignItems = "center";
-
-            const hasIt = prov.buildings.includes(b.id);
-            const inQueue = prov.activeConstruction && prov.activeConstruction.buildingTypeId === b.id;
-
-            let statusMarkup = "";
-            if (hasIt) {
-                statusMarkup = `<span style="color:var(--color-text-green); font-weight:bold;">Active</span>`;
-            } else if (inQueue) {
-                statusMarkup = `<span style="color:var(--color-gold); font-style:italic;">In Queue (${prov.activeConstruction.monthsRemaining} mo)</span>`;
-            } else {
-                const isPlayerOwner = owner && owner.isPlayer;
-                statusMarkup = `
-                    <button style="padding:2px 8px; font-size:0.8rem;" 
-                            ${!isPlayerOwner ? 'disabled title="Holdings owned by vassals or enemies only"' : ''} 
-                            onclick="WesterosEngine.ProvinceEngine.queueUpgrade('${b.id}')">
-                        Build (${b.cost} G)
-                    </button>
+        // ============================================================================
+        // 1. DYNAMIC UI STRUCTURES INJECTION (Programmatic DOM Expansion)
+        // ============================================================================
+        WesterosEngine.UI.injectPart3Elements = function() {
+            // 1. Create Interactive Duel Modal Overlay
+            if (!document.getElementById("duel-modal")) {
+                const duelModal = document.createElement("div");
+                duelModal.id = "duel-modal";
+                duelModal.className = "modal-overlay";
+                duelModal.innerHTML = `
+                    <div class="modal-content panel" style="width: 600px; max-height: 90vh;">
+                        <h2>Judicial Duel of Westeros</h2>
+                        <div style="display: flex; justify-content: space-between; gap: 15px; margin-bottom: 15px;">
+                            <div class="panel" style="flex: 1; text-align: center; background: rgba(0,0,0,0.4);">
+                                <h4 id="duel-p1-name">Challenger</h4>
+                                <div id="duel-p1-stats" style="font-size: 0.85rem; color: var(--color-gold);">HP: 100 | STAMINA: 100</div>
+                            </div>
+                            <div style="display: flex; align-items: center; justify-content: center; font-weight: bold; color: var(--color-text-red);">VS</div>
+                            <div class="panel" style="flex: 1; text-align: center; background: rgba(0,0,0,0.4);">
+                                <h4 id="duel-p2-name">Defender</h4>
+                                <div id="duel-p2-stats" style="font-size: 0.85rem; color: var(--color-gold);">HP: 100 | STAMINA: 100</div>
+                            </div>
+                        </div>
+                        <div id="duel-combat-log" style="flex: 1; height: 180px; overflow-y: auto; background: #080706; border: 1px solid var(--color-border-dim); padding: 10px; font-family: monospace; font-size: 0.85rem; margin-bottom: 15px; line-height: 1.4;">
+                            <!-- Round logs will append here -->
+                        </div>
+                        <div id="duel-choices-container" style="display: flex; flex-direction: column; gap: 8px;">
+                            <h4 style="text-align: center;">Select Your Maneuver</h4>
+                            <div style="display: flex; gap: 10px;">
+                                <button style="flex: 1;" onclick="WesterosEngine.DuelEngine.chooseManeuver('STRIKE')">Strike (High Damage)</button>
+                                <button style="flex: 1;" onclick="WesterosEngine.DuelEngine.chooseManeuver('DEFEND')">Defend (Conserve Stamina)</button>
+                                <button style="flex: 1;" onclick="WesterosEngine.DuelEngine.chooseManeuver('FEINT')">Feint (Exploit Opening)</button>
+                            </div>
+                        </div>
+                    </div>
                 `;
+                document.body.appendChild(duelModal);
             }
 
-            row.innerHTML = `
-                <div>
-                    <div style="font-weight:bold; color:var(--color-gold);">${b.name}</div>
-                    <div style="font-size:0.75rem; color:var(--color-text-dark);">${b.effectsDesc}</div>
-                </div>
-                <div>${statusMarkup}</div>
-            `;
-            container.appendChild(row);
-        });
-
-        // Add Culture & Religion conversion control rows
-        const divider = document.createElement("div");
-        divider.style.borderTop = "1px solid var(--color-border-dim)";
-        divider.style.margin = "10px 0";
-        container.appendChild(divider);
-
-        const statecraftRow = document.createElement("div");
-        statecraftRow.style.display = "flex";
-        statecraftRow.style.gap = "5px";
-
-        const pChar = WesterosEngine.State.characters[WesterosEngine.State.playerCharacterId];
-        const matchesCulture = pChar && prov.culture === pChar.culture;
-        const matchesReligion = pChar && prov.religion === pChar.religion;
-
-        statecraftRow.innerHTML = `
-            <button style="flex:1; padding:5px; font-size:0.8rem;" ${matchesCulture ? "disabled" : ""} onclick="WesterosEngine.ProvinceEngine.changeCultureDirect('${prov.id}')">Assimilate Culture (100 Prestige)</button>
-            <button style="flex:1; padding:5px; font-size:0.8rem;" ${matchesReligion ? "disabled" : ""} onclick="WesterosEngine.ProvinceEngine.changeReligionDirect('${prov.id}')">Convert Faith (100 Piety)</button>
-        `;
-        container.appendChild(statecraftRow);
-    },
-
-    queueUpgrade: function(bId) {
-        WesterosEngine.ActionDispatcher.dispatch("UPGRADE_PROVINCE_BUILDING", {
-            provId: this.activeProvinceId,
-            bId: bId,
-            charId: WesterosEngine.State.playerCharacterId
-        });
-        document.getElementById("city-modal").style.display = "none";
-    },
-
-    changeCultureDirect: function(provId) {
-        WesterosEngine.ActionDispatcher.dispatch("CULTURAL_CONVERSION", {
-            provId: provId,
-            charId: WesterosEngine.State.playerCharacterId
-        });
-        document.getElementById("city-modal").style.display = "none";
-    },
-
-    changeReligionDirect: function(provId) {
-        WesterosEngine.ActionDispatcher.dispatch("RELIGIOUS_CONVERSION", {
-            provId: provId,
-            charId: WesterosEngine.State.playerCharacterId
-        });
-        document.getElementById("city-modal").style.display = "none";
-    }
-};
-
-// Bind UI province map clicks directly to our expanded city owner page
-WesterosEngine.UI.inspectProvince = function(provId) {
-    WesterosEngine.ProvinceEngine.showProvincePanel(provId);
-};
-
-// ============================================================================
-// 4. FACTIONS & VASSAL CIVIL WAR ENGINE
-// ============================================================================
-WesterosEngine.FactionEngine = {
-    /**
-     * Ticks faction groupings, updates active structural stability metrics,
-     * and triggers ultimatums or uprisings.
-     */
-    processFactionTicks: function() {
-        // Factions target specific rulers (including player)
-        Object.values(WesterosEngine.State.characters).forEach(ruler => {
-            if (ruler.age < 16 || ruler.vassals.length === 0) return;
-
-            // Group discontented vassals
-            let rebellionPower = 0;
-            const disgruntledVassals = [];
-
-            ruler.vassals.forEach(vId => {
-                const vassal = WesterosEngine.State.characters[vId];
-                if (!vassal) return;
-
-                const opinion = WesterosEngine.InteractionEngine.getOpinionOf(vassal, ruler);
-                if (opinion < -20) {
-                    disgruntledVassals.push(vassal);
-                    rebellionPower += 30; // Vassal weight towards rebellion
-                }
-            });
-
-            if (rebellionPower >= 90) {
-                this.triggerFactionUltimatum(ruler, disgruntledVassals);
+            // 2. Create Dynasty Tree Modal Overlay
+            if (!document.getElementById("dynasty-modal")) {
+                const dynModal = document.createElement("div");
+                dynModal.id = "dynasty-modal";
+                dynModal.className = "modal-overlay";
+                dynModal.innerHTML = `
+                    <div class="modal-content panel" style="width: 800px; max-height: 90vh;">
+                        <h2>Dynasty Tree</h2>
+                        <div id="dynasty-tree-container" style="flex: 1; height: 450px; overflow: auto; background: #080706; border: 1px solid var(--color-border-dim); position: relative; padding: 20px; display: flex; flex-direction: column; align-items: center;">
+                            <!-- Programmatic visual links and nodes -->
+                        </div>
+                        <div style="margin-top: 15px; display: flex; gap: 10px;">
+                            <button style="flex: 1;" onclick="document.getElementById('dynasty-modal').style.display='none'">Close Tree</button>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(dynModal);
             }
-        });
-    },
 
-    triggerFactionUltimatum: function(ruler, conspirators) {
-        if (ruler.isPlayer) {
-            const leaderName = conspirators[0].name;
-            const accept = confirm(`[FACTION ULTIMATUM] Vassals led by ${leaderName} demand you Lower Crown Authority immediately. Will you accept to keep peace?`);
-            
-            if (accept) {
-                alert(`You yielded. Crown authority decreased. Vassal relations increased slightly.`);
-                WesterosEngine.LawEngine.setLaw("authority", "low");
-            } else {
-                alert(`Civil war declared! The realm is thrown into active rebellion!`);
-                conspirators.forEach(vassal => {
-                    WesterosEngine.IntrigueEngine.declareRebellion(vassal);
-                });
-            }
-        } else {
-            // AI logic: 50/50 chance to decline or yield depending on alignment
-            const align = WesterosEngine.DB.Alignments[ruler.alignment];
-            const willFight = align ? align.aiWeights.aggressiveWar > 0.8 : true;
-
-            if (willFight) {
-                conspirators.forEach(vassal => {
-                    WesterosEngine.IntrigueEngine.declareRebellion(vassal);
-                });
-            } else {
-                // Yield to demands silently
-                console.log(`[REALM HISTORY] AI Lord Paramount yielded to internal faction requirements.`);
-            }
-        }
-    }
-};
-
-// ============================================================================
-// 5. BLACKSMITH FORGE & BATTLEFIELD LOOTING MECHANICS
-// ============================================================================
-WesterosEngine.ItemForge = {
-    /**
-     * Programmatically crafts custom items based on choice category.
-     */
-    forgeItem: function(character, category, quality) {
-        const randId = "custom_" + category + "_" + Math.random().toString(36).substring(2, 6);
-        let name = "Valyrian Greatsword";
-        let cost = 50;
-        let pBonus = 1;
-        let dBonus = 1;
-
-        if (quality === "rare") { cost = 120; pBonus = 3; dBonus = 1; name = "Refined Castle Steel Weapon"; }
-        if (quality === "epic") { cost = 250; pBonus = 6; dBonus = 2; name = "Custom Ancestral Weapon"; }
-        if (quality === "legendary") { cost = 500; pBonus = 10; dBonus = 4; name = "Mastercrafted Valyrian Blade"; }
-
-        if (character.gold < cost) {
-            alert("Insufficient gold coffers for blacksmith commission.");
-            return;
-        }
-
-        character.gold -= cost;
-
-        // Register custom forged item in Master DB dynamically
-        WesterosEngine.DB.Items[randId] = {
-            name: name,
-            type: category,
-            quality: quality,
-            modifiers: {
-                stat_prowess: pBonus,
-                stat_diplomacy: dBonus
+            // 3. Create Education Assignment Modal
+            if (!document.getElementById("education-modal")) {
+                const eduModal = document.createElement("div");
+                eduModal.id = "education-modal";
+                eduModal.className = "modal-overlay";
+                eduModal.innerHTML = `
+                    <div class="modal-content panel" style="width: 500px;">
+                        <h2>Ward Education Assignment</h2>
+                        <p id="edu-child-desc" style="font-size: 0.9rem; margin-bottom: 15px;"></p>
+                        <div class="input-group" style="margin-bottom: 15px;">
+                            <label>Select Tutor (Guardian)</label>
+                            <select id="edu-guardian-select">
+                                <!-- Options filled programmatically -->
+                            </select>
+                        </div>
+                        <div class="input-group" style="margin-bottom: 15px;">
+                            <label>Select Education Focus</label>
+                            <select id="edu-focus-select">
+                                <option value="MARTIAL">Martial (Chivalry & Strategy)</option>
+                                <option value="DIPLOMACY">Diplomacy (Statecraft & Charm)</option>
+                                <option value="STEWARDSHIP">Stewardship (Finance & Logistics)</option>
+                                <option value="INTRIGUE">Intrigue (Subtlety & Shadows)</option>
+                                <option value="LEARNING">Learning (Lore & Faith)</option>
+                            </select>
+                        </div>
+                        <div style="display: flex; gap: 10px;">
+                            <button style="flex: 1;" onclick="document.getElementById('education-modal').style.display='none'">Cancel</button>
+                            <button style="flex: 1;" onclick="WesterosEngine.EducationEngine.confirmAssignment()">Assign Guardian</button>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(eduModal);
             }
         };
 
-        // Equip immediately
-        character.equipment[category] = randId;
+        // ============================================================================
+        // 2. THE INTERACTIVE DUELING ENGINE
+        // ============================================================================
+        WesterosEngine.DuelEngine = {
+            combatState: {
+                p1: null, // Player/Challenger reference
+                p2: null, // Opponent reference
+                p1HP: 100,
+                p1Stamina: 100,
+                p2HP: 100,
+                p2Stamina: 100,
+                round: 0
+            },
 
-        if (character.isPlayer) {
-            alert(`[FORGE SUCCESS] commissioned weapon completed and equipped: ${name}!`);
-        }
-    },
+            /**
+             * Initializes and shows the active dueling screen modal.
+             */
+            startInteractiveDuel: function(char1Id, char2Id) {
+                const p1 = WesterosEngine.State.characters[char1Id];
+                const p2 = WesterosEngine.State.characters[char2Id];
 
-    executePlayerCommission: function() {
-        const cat = document.getElementById("forge-item-category").value;
-        const qual = document.getElementById("forge-item-quality").value;
-        const player = WesterosEngine.State.characters[WesterosEngine.State.playerCharacterId];
+                if (!p1 || !p2) return;
 
-        if (player) {
-            WesterosEngine.ActionDispatcher.dispatch("FORGE_ITEM", {
-                charId: player.id,
-                category: cat,
-                quality: qual
-            });
-            document.getElementById("forge-modal").style.display = "none";
-        }
-    },
+                this.combatState = {
+                    p1: p1,
+                    p2: p2,
+                    p1HP: 100 + (WesterosEngine.ModifierEngine.getDerivedStats(p1).prowess * 2),
+                    p1Stamina: 100,
+                    p2HP: 100 + (WesterosEngine.ModifierEngine.getDerivedStats(p2).prowess * 2),
+                    p2Stamina: 100,
+                    round: 1
+                };
 
-    /**
-     * Random chance to plunder fallen general's inventory items at battle resolution.
-     */
-    lootBattlefield: function(winner, loser) {
-        if (!loser || !winner) return;
+                WesterosEngine.UI.injectPart3Elements();
+                document.getElementById("duel-modal").style.display = "flex";
 
-        // Check if defender held standard equipment
-        for (let slot in loser.equipment) {
-            const itemId = loser.equipment[slot];
-            if (itemId && Math.random() < 0.25) { // 25% chance of battlefield plunder
-                winner.equipment[slot] = itemId;
-                loser.equipment[slot] = null;
+                document.getElementById("duel-p1-name").innerText = p1.name;
+                document.getElementById("duel-p2-name").innerText = p2.name;
+                document.getElementById("duel-combat-log").innerHTML = `<div style="color: var(--color-gold);">The combatants step into the courtyard. Swords are drawn!</div>`;
+                this.updateDuelStatsUI();
+            },
+
+            updateDuelStatsUI: function() {
+                document.getElementById("duel-p1-stats").innerText = `HP: ${this.combatState.p1HP} | STAMINA: ${this.combatState.p1Stamina}`;
+                document.getElementById("duel-p2-stats").innerText = `HP: ${this.combatState.p2HP} | STAMINA: ${this.combatState.p2Stamina}`;
+            },
+
+            /**
+             * Executes a duel round when the player makes an active maneuver choice.
+             */
+            chooseManeuver: function(playerChoice) {
+                const cs = this.combatState;
+                if (cs.p1HP <= 0 || cs.p2HP <= 0) return;
+
+                // Determine AI defense/attack maneuver based on alignment and prowess
+                const aiChoices = ["STRIKE", "DEFEND", "FEINT"];
+                const aiStats = WesterosEngine.ModifierEngine.getDerivedStats(cs.p2);
                 
-                if (winner.isPlayer) {
-                    alert(`[BATTLEFIELD PLUNDER] You looted ${WesterosEngine.DB.Items[itemId].name} from the defeated commander!`);
+                let aiChoice = "STRIKE";
+                const aiAlignment = WesterosEngine.DB.Alignments[cs.p2.alignment];
+                
+                // Logical AI maneuver rules
+                if (cs.p2Stamina < 30) {
+                    aiChoice = "DEFEND";
+                } else if (aiAlignment.name.includes("Evil") || cs.p2.traits.includes("AMBITIOUS")) {
+                    aiChoice = Math.random() < 0.6 ? "STRIKE" : "FEINT";
+                } else {
+                    aiChoice = aiChoices[Math.floor(Math.random() * aiChoices.length)];
                 }
-                break; // Loot one item per engagement max
+
+                const logBox = document.getElementById("duel-combat-log");
+                let roundLog = `<div style="border-top: 1px dashed var(--color-border-dim); margin-top: 5px; padding-top: 5px; color: var(--color-gold-bright);">--- ROUND ${cs.round} ---</div>`;
+
+                // Resolve choices interaction
+                let p1Dmg = 0;
+                let p2Dmg = 0;
+                let p1StamCost = 15;
+                let p2StamCost = 15;
+
+                const p1Prowess = WesterosEngine.ModifierEngine.getDerivedStats(cs.p1).prowess;
+                const p2Prowess = WesterosEngine.ModifierEngine.getDerivedStats(cs.p2).prowess;
+
+                // Player actions logic
+                if (playerChoice === "STRIKE") {
+                    p1Dmg = Math.round(p1Prowess * 0.8) + (Math.floor(Math.random() * 10) + 5);
+                    p1StamCost = 25;
+                    roundLog += `<div><strong>${cs.p1.name}</strong> launches a heavy offensive strike!</div>`;
+                } else if (playerChoice === "DEFEND") {
+                    p1StamCost = -10; // Recovers stamina
+                    roundLog += `<div><strong>${cs.p1.name}</strong> adopts a defensive guard, conserving energy.</div>`;
+                } else if (playerChoice === "FEINT") {
+                    p1Dmg = Math.round(p1Prowess * 0.5) + (Math.floor(Math.random() * 5) + 3);
+                    p1StamCost = 15;
+                    roundLog += `<div><strong>${cs.p1.name}</strong> fakes high, attempting to slip past defenses.</div>`;
+                }
+
+                // AI actions logic
+                if (aiChoice === "STRIKE") {
+                    p2Dmg = Math.round(p2Prowess * 0.8) + (Math.floor(Math.random() * 10) + 5);
+                    p2StamCost = 25;
+                    roundLog += `<div><strong>${cs.p2.name}</strong> lunges forward with a high swing!</div>`;
+                } else if (aiChoice === "DEFEND") {
+                    p2StamCost = -10;
+                    roundLog += `<div><strong>${cs.p2.name}</strong> blocks carefully with their shield.</div>`;
+                } else if (aiChoice === "FEINT") {
+                    p2Dmg = Math.round(p2Prowess * 0.5) + (Math.floor(Math.random() * 5) + 3);
+                    p2StamCost = 15;
+                    roundLog += `<div><strong>${cs.p2.name}</strong> shifts weight quickly to deceive.</div>`;
+                }
+
+                // Apply tactical interaction counters
+                if (playerChoice === "DEFEND" && aiChoice === "STRIKE") {
+                    p2Dmg = Math.max(0, Math.round(p2Dmg * 0.2)); // Defend counter-strikes
+                    roundLog += `<div style="color: var(--color-text-green);">${cs.p1.name} perfectly blocked the strike!</div>`;
+                }
+                if (aiChoice === "DEFEND" && playerChoice === "STRIKE") {
+                    p1Dmg = Math.max(0, Math.round(p1Dmg * 0.2));
+                    roundLog += `<div style="color: var(--color-text-red);">${cs.p2.name} blocked the blow easily!</div>`;
+                }
+                if (playerChoice === "FEINT" && aiChoice === "DEFEND") {
+                    p1Dmg = Math.round(p1Dmg * 1.5); // Feints bypass defense
+                    roundLog += `<div style="color: var(--color-text-green);">${cs.p1.name}'s feint completely fooled the defender!</div>`;
+                }
+                if (aiChoice === "FEINT" && playerChoice === "DEFEND") {
+                    p2Dmg = Math.round(p2Dmg * 1.5);
+                    roundLog += `<div style="color: var(--color-text-red);">${cs.p2.name}'s feint penetrated the block!</div>`;
+                }
+
+                // Resolve stamina exhaustion
+                if (cs.p1Stamina < p1StamCost) {
+                    p1Dmg = Math.round(p1Dmg * 0.4);
+                    roundLog += `<div style="color: var(--color-text-dark);">${cs.p1.name} is completely exhausted, dealing minimal damage!</div>`;
+                }
+                if (cs.p2Stamina < p2StamCost) {
+                    p2Dmg = Math.round(p2Dmg * 0.4);
+                    roundLog += `<div style="color: var(--color-text-dark);">${cs.p2.name} gasps for air, unable to strike with power!</div>`;
+                }
+
+                // Commit modifications
+                cs.p1Stamina = Math.max(0, Math.min(100, cs.p1Stamina - p1StamCost));
+                cs.p2Stamina = Math.max(0, Math.min(100, cs.p2Stamina - p2StamCost));
+
+                if (p1Dmg > 0) {
+                    cs.p2HP = Math.max(0, cs.p2HP - p1Dmg);
+                    roundLog += `<div style="color: var(--color-text-green);">${cs.p2.name} suffers ${p1Dmg} damage!</div>`;
+                }
+                if (p2Dmg > 0) {
+                    cs.p1HP = Math.max(0, cs.p1HP - p2Dmg);
+                    roundLog += `<div style="color: var(--color-text-red);">${cs.p1.name} suffers ${p2Dmg} damage!</div>`;
+                }
+
+                logBox.innerHTML += roundLog;
+                logBox.scrollTop = logBox.scrollHeight;
+
+                this.updateDuelStatsUI();
+                cs.round++;
+
+                // Evaluate victory metrics
+                if (cs.p1HP <= 0 || cs.p2HP <= 0) {
+                    this.concludeDuel();
+                }
+            },
+
+            concludeDuel: function() {
+                const cs = this.combatState;
+                const logBox = document.getElementById("duel-combat-log");
+                let msg = "";
+
+                if (cs.p1HP <= 0 && cs.p2HP <= 0) {
+                    msg = "Both fighters collapse simultaneously! Double defeat!";
+                    this.applyDuelOutcome(cs.p1, "wound");
+                    this.applyDuelOutcome(cs.p2, "wound");
+                } else if (cs.p1HP <= 0) {
+                    msg = `${cs.p2.name} defeats you in combat!`;
+                    this.applyDuelOutcome(cs.p1, "defeat");
+                    this.applyDuelOutcome(cs.p2, "victory");
+                } else {
+                    msg = `Victory! You have defeated ${cs.p2.name}!`;
+                    this.applyDuelOutcome(cs.p1, "victory");
+                    this.applyDuelOutcome(cs.p2, "defeat");
+                }
+
+                logBox.innerHTML += `<div style="color: var(--color-gold); font-weight: bold; margin-top: 10px;">${msg}</div>`;
+                
+                // Dynamic controls update
+                document.getElementById("duel-choices-container").innerHTML = `
+                    <button style="width: 100%;" onclick="document.getElementById('duel-modal').style.display='none'; WesterosEngine.UI.updateInterface();">Exit Court Yard</button>
+                `;
+            },
+
+            applyDuelOutcome: function(character, status) {
+                if (status === "defeat") {
+                    character.prestige = Math.max(0, character.prestige - 50);
+                    // 20% death probability, 50% wound probability
+                    const roll = Math.random();
+                    if (roll < 0.20) {
+                        alert(`[CASUALTY REPORT] ${character.name} suffered a fatal injury during the duel and has died!`);
+                        delete WesterosEngine.State.characters[character.id];
+                        WesterosEngine.IntrigueEngine.handleInheritance(character);
+                    } else if (roll < 0.70) {
+                        alert(`[INJURY REPORT] ${character.name} has been heavily wounded in combat! Modifiers applied.`);
+                        // Mutate traits to add injury penalties
+                        if (!character.traits.includes("SLOW")) character.traits.push("SLOW");
+                    }
+                } else if (status === "victory") {
+                    character.prestige += 75;
+                    character.gold += 30;
+                }
             }
-        }
-    }
-};
-
-// Hook Battlefield plunder into combat resolution
-const originalResolveBattle = WesterosEngine.WarEngine.resolveBattle;
-WesterosEngine.WarEngine.resolveBattle = function(attacker, defender) {
-    const summary = originalResolveBattle.call(WesterosEngine.WarEngine, attacker, defender);
-
-    const winner = WesterosEngine.State.characters[summary.winnerId];
-    const loser = WesterosEngine.State.characters[summary.loserId];
-
-    if (winner && loser) {
-        WesterosEngine.ItemForge.lootBattlefield(winner, loser);
-    }
-
-    return summary;
-};
-
-// ============================================================================
-// 6. DYNAMIC RUN-TIME DATABASE EDITOR & COMPILER PANEL
-// ============================================================================
-WesterosEngine.DatabaseEditor = {
-    initSelector: function() {
-        const sel = document.getElementById("db-edit-trait-key");
-        sel.innerHTML = "";
-
-        // Collect all dynamic traits in game scope
-        const allTraits = {
-            ...WesterosEngine.DB.PersonalityTraits,
-            ...WesterosEngine.DB.CongenitalTraits,
-            ...WesterosEngine.DB.EducationTraits
         };
 
-        Object.keys(allTraits).forEach(tKey => {
-            const opt = document.createElement("option");
-            opt.value = tKey;
-            opt.innerText = allTraits[tKey].name;
-            sel.appendChild(opt);
-        });
+        // ============================================================================
+        // 3. CHILD EDUCATION SYSTEM
+        // ============================================================================
+        WesterosEngine.EducationEngine = {
+            activeChildId: null,
 
-        this.loadTraitForEditing();
-    },
+            /**
+             * Launches the dynamic interactive setup overlay to assign guardians.
+             */
+            openEducationAssignment: function(childId) {
+                this.activeChildId = childId;
+                const child = WesterosEngine.State.characters[childId];
+                if (!child) return;
 
-    loadTraitForEditing: function() {
-        const tKey = document.getElementById("db-edit-trait-key").value;
-        const allTraits = {
-            ...WesterosEngine.DB.PersonalityTraits,
-            ...WesterosEngine.DB.CongenitalTraits,
-            ...WesterosEngine.DB.EducationTraits
+                WesterosEngine.UI.injectPart3Elements();
+                document.getElementById("edu-child-desc").innerText = `Assign tutor & specify study focus for ${child.name}. This will direct dynamic growth factors until they graduate at age 16.`;
+
+                // Fetch candidate guardians (Must be adult members of same house/realm)
+                const select = document.getElementById("edu-guardian-select");
+                select.innerHTML = "";
+
+                Object.values(WesterosEngine.State.characters).forEach(c => {
+                    if (c.age >= 16 && c.id !== childId) {
+                        const opt = document.createElement("option");
+                        opt.value = c.id;
+                        opt.innerText = `${c.name} (Martial: ${c.baseStats.martial}, Stewardship: ${c.baseStats.stewardship})`;
+                        select.appendChild(opt);
+                    }
+                });
+
+                document.getElementById("education-modal").style.display = "flex";
+            },
+
+            confirmAssignment: function() {
+                const child = WesterosEngine.State.characters[this.activeChildId];
+                const tutorId = document.getElementById("edu-guardian-select").value;
+                const focus = document.getElementById("edu-focus-select").value;
+
+                if (!child || !tutorId) return;
+
+                child.educationGuardianId = tutorId;
+                child.educationFocus = focus;
+
+                alert(`[LINEAGE DIRECTIVE] ${child.name} is now the ward of tutor ${WesterosEngine.State.characters[tutorId].name}. Focus: ${focus}.`);
+                document.getElementById("education-modal").style.display = "none";
+                WesterosEngine.UI.updateInterface();
+            },
+
+            /**
+             * Executes yearly educational development ticks on all minors in the system.
+             */
+            processYearlyEducationTick: function() {
+                Object.values(WesterosEngine.State.characters).forEach(child => {
+                    if (child.age >= 6 && child.age < 16) {
+                        // If guardian isn't assigned, automatically assign the house head as fallback
+                        if (!child.educationGuardianId && child.houseId) {
+                            const head = Object.values(WesterosEngine.State.characters).find(c => c.houseId === child.houseId && c.fatherId === null);
+                            if (head) {
+                                child.educationGuardianId = head.id;
+                                child.educationFocus = "MARTIAL"; // Default
+                            }
+                        }
+
+                        // Execute dynamic stat improvements
+                        if (child.educationFocus) {
+                            const guardian = WesterosEngine.State.characters[child.educationGuardianId];
+                            const gSkills = guardian ? guardian.baseStats : { diplomacy: 10, martial: 10, stewardship: 10, intrigue: 10, learning: 10 };
+                            
+                            // Logic calculations: chance to gain stat is influenced by tutor's matching stat & child traits
+                            let chance = 0.25 + (gSkills[child.educationFocus.toLowerCase()] * 0.02);
+                            if (child.traits.includes("GENIUS")) chance += 0.15;
+
+                            if (Math.random() < chance) {
+                                const targetKey = child.educationFocus.toLowerCase();
+                                child.baseStats[targetKey]++;
+                            }
+                        }
+                    } else if (child.age === 16 && child.educationFocus) {
+                        // Graduating Phase: Assign final education trait
+                        this.graduateChild(child);
+                    }
+                });
+            },
+
+            graduateChild: function(child) {
+                const focus = child.educationFocus;
+                const guardian = WesterosEngine.State.characters[child.educationGuardianId];
+                
+                let rating = 1;
+                let rollVal = Math.floor(Math.random() * 100);
+
+                // Modify roll with skills and traits
+                if (guardian) {
+                    rollVal += guardian.baseStats[focus.toLowerCase()] * 2;
+                }
+                if (child.traits.includes("GENIUS")) rollVal += 20;
+
+                if (rollVal > 80) rating = 4;
+                else if (rollVal > 55) rating = 3;
+                else if (rollVal > 30) rating = 2;
+
+                let eduTraitId = "";
+                if (focus === "MARTIAL") eduTraitId = "MARTIAL_4"; // fallback to pre-defined brilliant strategist in baseline DB
+                else if (focus === "DIPLOMACY") eduTraitId = "DIPLOMACY_4";
+                else if (focus === "STEWARDSHIP") eduTraitId = "STEWARDSHIP_4";
+                else if (focus === "INTRIGUE") eduTraitId = "INTRIGUE_4";
+                else eduTraitId = "DIPLOMACY_4"; // fallback default
+
+                child.traits.push(eduTraitId);
+                child.educationFocus = null; // Mark completed
+
+                if (child.isPlayer || (child.houseId && child.houseId === WesterosEngine.State.characters[WesterosEngine.State.playerCharacterId].houseId)) {
+                    alert(`[GRADUATION REPORT] Your ward ${child.name} has come of age! They graduated with high distinction.`);
+                }
+            }
         };
 
-        const traitObj = allTraits[tKey];
-        if (traitObj && traitObj.modifiers) {
-            const statKey = document.getElementById("db-edit-stat-key").value;
-            const currentVal = traitObj.modifiers[statKey] || 0;
-            document.getElementById("db-edit-value").value = currentVal;
+        // ============================================================================
+        // 4. DYNASTY TREE VISUAL NAVIGATION ENGINE
+        // ============================================================================
+        WesterosEngine.UI.showDynastyTree = function(houseId) {
+            this.injectPart3Elements();
+            const container = document.getElementById("dynasty-tree-container");
+            container.innerHTML = "";
+
+            const house = WesterosEngine.State.houses[houseId];
+            if (!house) return;
+
+            document.getElementById("dynasty-modal").style.display = "flex";
+
+            // Locate the ancestral dynasty head (patriarch)
+            const head = Object.values(WesterosEngine.State.characters).find(c => c.houseId === houseId && c.fatherId === null);
+            if (!head) {
+                container.innerHTML = `<div style="color: var(--color-text-dark); margin: auto;">No living ancestral tree data available for House ${house.name}.</div>`;
+                return;
+            }
+
+            // Build functional recursive DOM representations
+            const plotTree = (char, parentElement) => {
+                const node = document.createElement("div");
+                node.style.display = "flex";
+                node.style.flexDirection = "column";
+                node.style.alignItems = "center";
+                node.style.margin = "10px";
+
+                const card = document.createElement("div");
+                card.className = "house-card";
+                card.style.minWidth = "110px";
+                card.style.border = char.isPlayer ? "2px solid var(--color-gold-bright)" : "1px solid var(--color-border)";
+                card.style.background = "#181715";
+                card.innerHTML = `
+                    <div style="font-size: 1.2rem;">${char.gender === "male" ? "👨" : "👩"}</div>
+                    <div style="font-weight: bold; font-size: 0.8rem; color: var(--color-gold);">${char.name}</div>
+                    <div style="font-size: 0.70rem; color: var(--color-text-dark);">Age: ${char.age}</div>
+                `;
+                
+                card.onclick = () => {
+                    document.getElementById("dynasty-modal").style.display = "none";
+                    WesterosEngine.UI.inspectCharacter(char.id);
+                };
+
+                node.appendChild(card);
+
+                // Children layout branch
+                if (char.childrenIds && char.childrenIds.length > 0) {
+                    const branchCont = document.createElement("div");
+                    branchCont.style.display = "flex";
+                    branchCont.style.flexDirection = "row";
+                    branchCont.style.marginTop = "15px";
+                    branchCont.style.borderTop = "1px solid var(--color-border-dim)";
+
+                    char.childrenIds.forEach(cid => {
+                        const child = WesterosEngine.State.characters[cid];
+                        if (child) {
+                            plotTree(child, branchCont);
+                        }
+                    });
+                    node.appendChild(branchCont);
+                }
+
+                parentElement.appendChild(node);
+            };
+
+            plotTree(head, container);
+        };
+
+        // ============================================================================
+        // 5. THE REALM LAW MANAGEMENT SYSTEM
+        // ============================================================================
+        WesterosEngine.LawEngine = {
+            // Law categories and active modifiers
+            Laws: {
+                succession: {
+                    activeValue: "primogeniture",
+                    options: {
+                        primogeniture: { name: "Primogeniture", desc: "Eldest child inherits everything. Dynamic high stability.", modifiers: { vassal_opinion: 5, domain_limit: 1 } },
+                        gavelkind: { name: "Gavelkind", desc: "Titles divided evenly. Destabilizing on succession.", modifiers: { vassal_opinion: 15, domain_limit: 2 } },
+                        ultimogeniture: { name: "Ultimogeniture", desc: "Youngest child inherits assets.", modifiers: { vassal_opinion: -10, domain_limit: 0 } }
+                    }
+                },
+                gender: {
+                    activeValue: "agnatic",
+                    options: {
+                        agnatic: { name: "Agnatic", desc: "Only males inherit dynamic titles.", modifiers: { vassal_opinion: 5 } },
+                        cognatic: { name: "Cognatic", desc: "Equal preference across lines.", modifiers: { vassal_opinion: -5 } }
+                    }
+                },
+                authority: {
+                    activeValue: "medium",
+                    options: {
+                        low: { name: "Autonomous Vassals", desc: "Vassals behave freely. Poor revenue.", modifiers: { tax_mult: -0.15, vassal_opinion: 15 } },
+                        medium: { name: "Regulated Authority", desc: "Sufficient balance.", modifiers: { tax_mult: 0.05, vassal_opinion: 0 } },
+                        high: { name: "Absolute Crown Authority", desc: "Total central control. High rebellion risk.", modifiers: { tax_mult: 0.25, vassal_opinion: -20, intrigue_defense: 0.15 } }
+                    }
+                }
+            },
+
+            setLaw: function(category, value) {
+                if (this.Laws[category] && this.Laws[category].options[value]) {
+                    this.Laws[category].activeValue = value;
+                    alert(`[REALM CONSTITUTIONAL DECREE] ${category.toUpperCase()} has been transitioned to: ${this.Laws[category].options[value].name}.`);
+                    WesterosEngine.UI.updateInterface();
+                }
+            },
+
+            getLawModifiers: function(modKey) {
+                let total = 0;
+                let mult = 1.0;
+
+                Object.values(this.Laws).forEach(lawCat => {
+                    const currentOption = lawCat.options[lawCat.activeValue];
+                    if (currentOption && currentOption.modifiers && currentOption.modifiers[modKey] !== undefined) {
+                        const val = currentOption.modifiers[modKey];
+                        if (modKey.endsWith("_mult")) {
+                            mult += val;
+                        } else {
+                            total += val;
+                        }
+                    }
+                });
+
+                return { total, mult };
+            }
+        };
+
+        // Hook Law modifiers directly into the core ModifierEngine
+        const originalEvaluateModifier = WesterosEngine.ModifierEngine.evaluate;
+        WesterosEngine.ModifierEngine.evaluate = function(character, modKey, baseValue) {
+            let raw = originalEvaluateModifier.call(WesterosEngine.ModifierEngine, character, modKey, baseValue);
+
+            // Apply laws additions and multipliers
+            if (character && character.isPlayer) {
+                const lawMod = WesterosEngine.LawEngine.getLawModifiers(modKey);
+                if (modKey.endsWith("_mult")) {
+                    raw = raw * lawMod.mult;
+                } else {
+                    raw = (raw + lawMod.total);
+                }
+            }
+
+            return raw;
+        };
+
+        // ============================================================================
+        // 6. MULTIPLAYER PEER CONNECTION & COMMAND SYNC
+        // ============================================================================
+        WesterosEngine.MultiplayerSync = {
+            commandQueue: [],
+
+            /**
+             * Executes local command, then queues it for serialization or transmits it.
+             */
+            processCommand: function(actionType, payload) {
+                const cmd = {
+                    id: "cmd_" + Math.random().toString(36).substring(2, 11),
+                    action: actionType,
+                    data: payload,
+                    timestamp: Date.now()
+                };
+
+                this.commandQueue.push(cmd);
+                this.executeCommandLocally(cmd);
+
+                if (WesterosEngine.Multiplayer.isMultiplayer) {
+                    // In complete implementation, send cmd through Peer RTC connection data channels
+                    console.log(`[NET SYNC] Transmitting Command Frame: ${cmd.action}`);
+                }
+            },
+
+            executeCommandLocally: function(cmd) {
+                switch (cmd.action) {
+                    case "START_CONSTRUCTION":
+                        WesterosEngine.EconomyEngine.startConstruction(cmd.data.provId, cmd.data.bId, WesterosEngine.State.characters[cmd.data.charId]);
+                        break;
+                    case "SET_LAW":
+                        WesterosEngine.LawEngine.setLaw(cmd.data.category, cmd.data.value);
+                        break;
+                    case "DECLARATION_OF_WAR":
+                        // Standard war tracking
+                        break;
+                }
+            }
+        };
+
+        // ============================================================================
+        // 7. TICK HOOKS OVERRIDE FOR PART 3 UPDATES
+        // ============================================================================
+        const part2PassMonth = WesterosEngine.GameLoop.passMonth;
+
+        WesterosEngine.GameLoop.passMonth = function() {
+            // 1. Run earlier processes
+            part2PassMonth.call(WesterosEngine.GameLoop);
+
+            // 2. Perform Yearly Education progress cycles
+            if (WesterosEngine.State.currentMonth === 1) {
+                WesterosEngine.EducationEngine.processYearlyEducationTick();
+            }
+        };
+
+        // Hook Dynasty button clicking into custom layout elements (Passed with safe this reference)
+        WesterosEngine.UI.switchSidebarTab = function(tabId, element) {
+            document.querySelectorAll(".tab-panel-elem").forEach(el => el.style.display = "none");
+            document.querySelectorAll(".tab-btn").forEach(btn => btn.classList.remove("active"));
+
+            const tabElem = document.getElementById(`sidebar-tab-${tabId}`);
+            if (tabElem) tabElem.style.display = "block";
+            
+            if (element) {
+                element.classList.add("active");
+            } else if (window.event && window.event.target) {
+                window.event.target.classList.add("active");
+            }
+        };
+
+        // Override inspect character UI bindings to enable Part 3 links
+        const originalInspectCharacter = WesterosEngine.UI.inspectCharacter;
+        WesterosEngine.UI.inspectCharacter = function(charId) {
+            originalInspectCharacter.call(this, charId);
+
+            const char = WesterosEngine.State.characters[charId];
+            if (!char) return;
+
+            // Attach Dynasty visual layout linkage
+            if (char.houseId) {
+                const hLink = document.getElementById("inspect-fam-house");
+                hLink.onclick = () => WesterosEngine.UI.showDynastyTree(char.houseId);
+            }
+
+            // Append 'Educate ward' button if they are a child (Age 6 to 15) and player family
+            if (char.age >= 6 && char.age < 16) {
+                const actContainer = document.getElementById("inspect-actions-container");
+                const btn = document.createElement("button");
+                btn.innerText = "Assign Royal Tutor";
+                btn.onclick = () => WesterosEngine.EducationEngine.openEducationAssignment(char.id);
+                actContainer.appendChild(btn);
+                document.getElementById("interactions-block").style.display = "block";
+            }
+        };
+
+        console.log("Westeros Grand Strategy Engine - Part 3 Modules Loaded Successfully.");
+    </script>
+
+    <script>
+        /**
+         * WESTEROS GRAND STRATEGY ENGINE - PART 4
+         * This module completes the architecture of our Westeros Dynasty Simulator.
+         * It delivers:
+         * 1. Unified Action Dispatcher (Providing identical execution pipelines for player & AI to eliminate multiplayer desyncs)
+         * 2. Deep Province Holding & City Owner Visual Panel ("When we click a city name, it takes us to building owner page")
+         * 3. Factions & Vassal Civil War Engine (Liberty, Independence, Claimant factions, strength meters, ultimatums)
+         * 4. In-Game Easily Editable Database Editor & Debug Panel (Enabling direct run-time modification of traits, modifiers, and items)
+         * 5. Religion & Culture Statecraft Actions (Conversion, Assimilation, Piety/Prestige dynamic expenditures)
+         * 6. Blacksmith Forge & Battlefield Looting Subsystem (Forging custom gear and plundering items from slain commanders)
+         */
+
+        // Establish namespace safety before appending
+        if (typeof WesterosEngine === "undefined") {
+            throw new Error("WesterosEngine core (Parts 1-3) must be loaded before running Part 4.");
         }
-    },
 
-    saveDynamicModifier: function() {
-        const tKey = document.getElementById("db-edit-trait-key").value;
-        const statKey = document.getElementById("db-edit-stat-key").value;
-        const newVal = parseInt(document.getElementById("db-edit-value").value) || 0;
+        // ============================================================================
+        // 1. INJECT UI FOR CITY PANEL, LAW PANEL, DEB COMPILER, AND FORGE
+        // ============================================================================
+        WesterosEngine.UI.injectPart4Elements = function() {
+            this.injectPart3Elements(); // Ensure prior modal nodes exist
 
-        // Check each DB bucket to update the reference directly
-        if (WesterosEngine.DB.PersonalityTraits[tKey]) {
-            WesterosEngine.DB.PersonalityTraits[tKey].modifiers[statKey] = newVal;
-        } else if (WesterosEngine.DB.CongenitalTraits[tKey]) {
-            WesterosEngine.DB.CongenitalTraits[tKey].modifiers[statKey] = newVal;
-        } else if (WesterosEngine.DB.EducationTraits[tKey]) {
-            WesterosEngine.DB.EducationTraits[tKey].modifiers[statKey] = newVal;
-        }
+            // 1. Holding / Province City View Modal
+            if (!document.getElementById("city-modal")) {
+                const cityModal = document.createElement("div");
+                cityModal.id = "city-modal";
+                cityModal.className = "modal-overlay";
+                cityModal.innerHTML = `
+                    <div class="modal-content panel" style="width: 550px; max-height: 85vh;">
+                        <h2 id="city-title">Winterfell City</h2>
+                        <div style="background: rgba(0,0,0,0.4); padding: 12px; border: 1px solid var(--color-border-dim); margin-bottom: 15px;">
+                            <div>Owner: <span id="city-owner-link" class="hyperlink" style="font-weight:bold;">Lord Stark</span></div>
+                            <div id="city-stats" style="font-size: 0.85rem; color: var(--color-text-dark); margin-top: 5px;">Development: 10 | Pop: 15,000 | Tax: +6.0/mo</div>
+                        </div>
+                        
+                        <h3>Holding Upgrades</h3>
+                        <div id="city-buildings-list" style="flex: 1; min-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px;">
+                            <!-- Upgrades and queue list -->
+                        </div>
 
-        alert(`[DB COMPILE SUCCESS] Trait ${tKey} modified: set ${statKey} to ${newVal}. All derived values re-evaluated!`);
-        WesterosEngine.UI.updateInterface();
-    }
-};
+                        <div style="display: flex; gap: 10px;">
+                            <button style="flex: 1;" onclick="document.getElementById('city-modal').style.display='none'">Close</button>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(cityModal);
+            }
 
-// ============================================================================
-// 7. COMPILATION INTRINSIC GAME LOOP ENHANCEMENT
-// ============================================================================
-const part3PassMonth = WesterosEngine.GameLoop.passMonth;
+            // 2. Database Editor / Debug Console (Collapsible side-panel drawer)
+            if (!document.getElementById("db-editor-panel")) {
+                const dbEditor = document.createElement("div");
+                dbEditor.id = "db-editor-panel";
+                dbEditor.className = "panel";
+                dbEditor.style.position = "fixed";
+                dbEditor.style.bottom = "10px";
+                dbEditor.style.right = "10px";
+                dbEditor.style.width = "300px";
+                dbEditor.style.zIndex = "1000";
+                dbEditor.style.maxHeight = "400px";
+                dbEditor.style.overflowY = "auto";
+                dbEditor.style.display = "none";
+                dbEditor.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <h3 style="margin:0; font-size:1rem;">🔧 DB Modifier Editor</h3>
+                        <button style="padding:2px 6px; font-size:0.7rem;" onclick="document.getElementById('db-editor-panel').style.display='none'">X</button>
+                    </div>
+                    <div class="input-group" style="margin-bottom:8px;">
+                        <label style="font-size:0.8rem;">Target Modifier Key</label>
+                        <select id="db-edit-trait-key" onchange="WesterosEngine.DatabaseEditor.loadTraitForEditing()">
+                            <!-- Populated dynamically with trait keys -->
+                        </select>
+                    </div>
+                    <div class="input-group" style="margin-bottom:8px;">
+                        <label style="font-size:0.8rem;">Stat Modifier Property</label>
+                        <select id="db-edit-stat-key">
+                            <option value="stat_martial">Martial</option>
+                            <option value="stat_diplomacy">Diplomacy</option>
+                            <option value="stat_stewardship">Stewardship</option>
+                            <option value="stat_intrigue">Intrigue</option>
+                            <option value="stat_prowess">Prowess</option>
+                            <option value="stat_learning">Learning</option>
+                            <option value="vassal_opinion">Vassal Opinion</option>
+                        </select>
+                    </div>
+                    <div class="input-group" style="margin-bottom:12px;">
+                        <label style="font-size:0.8rem;">New Modifier Value</label>
+                        <input type="number" id="db-edit-value" value="5" style="padding:4px;">
+                    </div>
+                    <button style="width:100%; padding:6px; font-size:0.85rem;" onclick="WesterosEngine.DatabaseEditor.saveDynamicModifier()">Commit DB Change</button>
+                `;
+                document.body.appendChild(dbEditor);
 
-WesterosEngine.GameLoop.passMonth = function() {
-    // 1. Run all prior modular components
-    part3PassMonth.call(WesterosEngine.GameLoop);
+                // Inject hotkey button into Main Game UI panel footer
+                const mapContainer = document.getElementById("game-map-container");
+                if (mapContainer) {
+                    const devBtn = document.createElement("button");
+                    devBtn.innerText = "Database Dev Editor";
+                    devBtn.style.position = "absolute";
+                    devBtn.style.bottom = "10px";
+                    devBtn.style.right = "10px";
+                    devBtn.style.zIndex = "10";
+                    devBtn.onclick = () => {
+                        const p = document.getElementById("db-editor-panel");
+                        p.style.display = p.style.display === "none" ? "block" : "none";
+                        WesterosEngine.DatabaseEditor.initSelector();
+                    };
+                    mapContainer.appendChild(devBtn);
+                }
+            }
 
-    // 2. Perform Faction & Vassal Civil War state checks
-    WesterosEngine.FactionEngine.processFactionTicks();
-};
+            // 3. Blacksmith Forge Modal Overlay
+            if (!document.getElementById("forge-modal")) {
+                const forgeModal = document.createElement("div");
+                forgeModal.id = "forge-modal";
+                forgeModal.className = "modal-overlay";
+                forgeModal.innerHTML = `
+                    <div class="modal-content panel" style="width: 500px;">
+                        <h2>Castle Armory & Blacksmith</h2>
+                        <p style="font-size:0.85rem; color:var(--color-text-dark); margin-bottom:12px;">Commission ancestral weapons or crowns to elevate dynastic attributes and combat prowess.</p>
+                        <div class="input-group" style="margin-bottom:10px;">
+                            <label>Select Item Category</label>
+                            <select id="forge-item-category">
+                                <option value="weapon">Valyrian Steel Sword (Weapon)</option>
+                                <option value="armor">Plated Breastplate (Armor)</option>
+                                <option value="crown">Dynastic Circlet (Crown)</option>
+                            </select>
+                        </div>
+                        <div class="input-group" style="margin-bottom:15px;">
+                            <label>Select Crafting Quality (Costly)</label>
+                            <select id="forge-item-quality">
+                                <option value="common">Common (Cost: 50 Gold)</option>
+                                <option value="rare">Rare (Cost: 120 Gold)</option>
+                                <option value="epic">Epic (Cost: 250 Gold)</option>
+                                <option value="legendary">Legendary Valyrian (Cost: 500 Gold)</option>
+                            </select>
+                        </div>
+                        <div style="display:flex; gap:10px;">
+                            <button style="flex:1;" onclick="document.getElementById('forge-modal').style.display='none'">Close</button>
+                            <button style="flex:1;" onclick="WesterosEngine.ItemForge.executePlayerCommission()">Forge Item</button>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(forgeModal);
 
-// Automatically build visual UI links on initial frame paint
-const originalUIInit = WesterosEngine.UI.init;
-WesterosEngine.UI.init = function() {
-    originalUIInit.call(WesterosEngine.UI);
-    WesterosEngine.UI.injectPart4Elements();
-};
+                // Append a "Forge Blacksmith" button on the Character Equipment view in inspect panel
+                const invBlock = document.getElementById("inspect-inv-weapon").parentElement.parentElement;
+                if (invBlock) {
+                    const forgeBtn = document.createElement("button");
+                    forgeBtn.innerText = "Visit Blacksmith Forge";
+                    forgeBtn.style.marginTop = "10px";
+                    forgeBtn.style.width = "100%";
+                    forgeBtn.onclick = () => {
+                        const player = WesterosEngine.State.characters[WesterosEngine.State.playerCharacterId];
+                        if (player) {
+                            document.getElementById("forge-modal").style.display = "flex";
+                        }
+                    };
+                    invBlock.appendChild(forgeBtn);
+                }
+            }
+        };
 
-console.log("Westeros Grand Strategy Engine - Part 4 Modules successfully compiled.");
+        // ============================================================================
+        // 2. UNIFIED ACTION DISPATCHER (Peer & AI Determinism Subsystem)
+        // ============================================================================
+        WesterosEngine.ActionDispatcher = {
+            /**
+             * Dispatches any dynamic gameplay change.
+             * Guarantees that AI calculations and Player commands execute using the exact same path.
+             */
+            dispatch: function(actionType, payload) {
+                // Enforce safe local state tracking
+                WesterosEngine.MultiplayerSync.processCommand(actionType, payload);
+            },
+
+            executeAction: function(action) {
+                const p = action.data;
+                switch (action.action) {
+                    case "UPGRADE_PROVINCE_BUILDING": {
+                        const prov = WesterosEngine.State.provinces[p.provId];
+                        const char = WesterosEngine.State.characters[p.charId];
+                        if (prov && char) {
+                            WesterosEngine.EconomyEngine.startConstruction(p.provId, p.bId, char);
+                        }
+                        break;
+                    }
+                    case "CULTURAL_CONVERSION": {
+                        const prov = WesterosEngine.State.provinces[p.provId];
+                        const char = WesterosEngine.State.characters[p.charId];
+                        if (prov && char && char.prestige >= 100) {
+                            char.prestige -= 100;
+                            prov.culture = char.culture;
+                            alert(`[STATECRAFT] ${char.name} has assimilated the populace of ${prov.name} into ${char.culture} customs.`);
+                        }
+                        break;
+                    }
+                    case "RELIGIOUS_CONVERSION": {
+                        const prov = WesterosEngine.State.provinces[p.provId];
+                        const char = WesterosEngine.State.characters[p.charId];
+                        if (prov && char && char.piety >= 100) {
+                            char.piety -= 100;
+                            prov.religion = char.religion;
+                            alert(`[FAITH PROGRESS] ${prov.name} now formally recognizes the tenets of ${WesterosEngine.DB.Religions[char.religion].name}.`);
+                        }
+                        break;
+                    }
+                    case "FORGE_ITEM": {
+                        const char = WesterosEngine.State.characters[p.charId];
+                        if (char) {
+                            WesterosEngine.ItemForge.forgeItem(char, p.category, p.quality);
+                        }
+                        break;
+                    }
+                }
+                WesterosEngine.UI.updateInterface();
+            }
+        };
+
+        // Override Multiplayer Sync engine execution pipeline for direct loop binding
+        WesterosEngine.MultiplayerSync.executeCommandLocally = function(cmd) {
+            WesterosEngine.ActionDispatcher.executeAction(cmd);
+        };
+
+        // ============================================================================
+        // 3. PROVINCE HOLDING & INTERACTIVE CITY PAGE
+        // ============================================================================
+        WesterosEngine.ProvinceEngine = {
+            activeProvinceId: null,
+
+            /**
+             * Renders detailed city owner page modal
+             */
+            showProvincePanel: function(provId) {
+                this.activeProvinceId = provId;
+                const prov = WesterosEngine.State.provinces[provId];
+                if (!prov) return;
+
+                WesterosEngine.UI.injectPart4Elements();
+
+                const house = WesterosEngine.State.houses[prov.house];
+                const owner = house ? Object.values(WesterosEngine.State.characters).find(c => c.houseId === house.id && c.fatherId === null) : null;
+
+                document.getElementById("city-modal").style.display = "flex";
+                document.getElementById("city-title").innerText = prov.name;
+
+                // "Click to city name, take to building owner character page" implementation
+                const link = document.getElementById("city-owner-link");
+                if (owner) {
+                    link.innerText = owner.name + ` (House ${house.name})`;
+                    link.onclick = () => {
+                        document.getElementById("city-modal").style.display = "none";
+                        WesterosEngine.UI.inspectCharacter(owner.id);
+                    };
+                } else {
+                    link.innerText = "Lowborn Peasantry";
+                    link.onclick = null;
+                }
+
+                // Set Development & Pop details
+                const popValue = (prov.population || (Math.floor(Math.random() * 20) + 10) * 1000).toLocaleString();
+                const devValue = prov.development || Math.floor(Math.random() * 12) + 5;
+                prov.population = prov.population || parseInt(popValue.replace(/,/g, ""));
+                prov.development = prov.development || devValue;
+
+                document.getElementById("city-stats").innerText = `Development level: ${devValue} | Total Population: ${popValue} | Monthly Tax Base: +${prov.goldIncome} Gold`;
+
+                // Render upgrades
+                this.renderUpgradesList(prov, owner);
+            },
+
+            renderUpgradesList: function(prov, owner) {
+                const container = document.getElementById("city-buildings-list");
+                container.innerHTML = "";
+
+                if (!prov.buildings) prov.buildings = [];
+
+                Object.values(WesterosEngine.DB.BuildingTypes).forEach(b => {
+                    const row = document.createElement("div");
+                    row.style.background = "rgba(255,255,255,0.05)";
+                    row.style.border = "1px solid var(--color-border-dim)";
+                    row.style.padding = "10px";
+                    row.style.display = "flex";
+                    row.style.justifyContent = "space-between";
+                    row.style.alignItems = "center";
+
+                    const hasIt = prov.buildings.includes(b.id);
+                    const inQueue = prov.activeConstruction && prov.activeConstruction.buildingTypeId === b.id;
+
+                    let statusMarkup = "";
+                    if (hasIt) {
+                        statusMarkup = `<span style="color:var(--color-text-green); font-weight:bold;">Active</span>`;
+                    } else if (inQueue) {
+                        statusMarkup = `<span style="color:var(--color-gold); font-style:italic;">In Queue (${prov.activeConstruction.monthsRemaining} mo)</span>`;
+                    } else {
+                        const isPlayerOwner = owner && owner.isPlayer;
+                        statusMarkup = `
+                            <button style="padding:2px 8px; font-size:0.8rem;" 
+                                    ${!isPlayerOwner ? 'disabled title="Holdings owned by vassals or enemies only"' : ''} 
+                                    onclick="WesterosEngine.ProvinceEngine.queueUpgrade('${b.id}')">
+                                Build (${b.cost} G)
+                            </button>
+                        `;
+                    }
+
+                    row.innerHTML = `
+                        <div>
+                            <div style="font-weight:bold; color:var(--color-gold);">${b.name}</div>
+                            <div style="font-size:0.75rem; color:var(--color-text-dark);">${b.effectsDesc}</div>
+                        </div>
+                        <div>${statusMarkup}</div>
+                    `;
+                    container.appendChild(row);
+                });
+
+                // Add Culture & Religion conversion control rows
+                const divider = document.createElement("div");
+                divider.style.borderTop = "1px solid var(--color-border-dim)";
+                divider.style.margin = "10px 0";
+                container.appendChild(divider);
+
+                const statecraftRow = document.createElement("div");
+                statecraftRow.style.display = "flex";
+                statecraftRow.style.gap = "5px";
+
+                const pChar = WesterosEngine.State.characters[WesterosEngine.State.playerCharacterId];
+                const matchesCulture = pChar && prov.culture === pChar.culture;
+                const matchesReligion = pChar && prov.religion === pChar.religion;
+
+                statecraftRow.innerHTML = `
+                    <button style="flex:1; padding:5px; font-size:0.8rem;" ${matchesCulture ? "disabled" : ""} onclick="WesterosEngine.ProvinceEngine.changeCultureDirect('${prov.id}')">Assimilate Culture (100 Prestige)</button>
+                    <button style="flex:1; padding:5px; font-size:0.8rem;" ${matchesReligion ? "disabled" : ""} onclick="WesterosEngine.ProvinceEngine.changeReligionDirect('${prov.id}')">Convert Faith (100 Piety)</button>
+                `;
+                container.appendChild(statecraftRow);
+            },
+
+            queueUpgrade: function(bId) {
+                WesterosEngine.ActionDispatcher.dispatch("UPGRADE_PROVINCE_BUILDING", {
+                    provId: this.activeProvinceId,
+                    bId: bId,
+                    charId: WesterosEngine.State.playerCharacterId
+                });
+                document.getElementById("city-modal").style.display = "none";
+            },
+
+            changeCultureDirect: function(provId) {
+                WesterosEngine.ActionDispatcher.dispatch("CULTURAL_CONVERSION", {
+                    provId: provId,
+                    charId: WesterosEngine.State.playerCharacterId
+                });
+                document.getElementById("city-modal").style.display = "none";
+            },
+
+            changeReligionDirect: function(provId) {
+                WesterosEngine.ActionDispatcher.dispatch("RELIGIOUS_CONVERSION", {
+                    provId: provId,
+                    charId: WesterosEngine.State.playerCharacterId
+                });
+                document.getElementById("city-modal").style.display = "none";
+            }
+        };
+
+        // Bind UI province map clicks directly to our expanded city owner page
+        WesterosEngine.UI.inspectProvince = function(provId) {
+            WesterosEngine.ProvinceEngine.showProvincePanel(provId);
+        };
+
+        // ============================================================================
+        // 4. FACTIONS & VASSAL CIVIL WAR ENGINE
+        // ============================================================================
+        WesterosEngine.FactionEngine = {
+            /**
+             * Ticks faction groupings, updates active structural stability metrics,
+             * and triggers ultimatums or uprisings.
+             */
+            processFactionTicks: function() {
+                // Factions target specific rulers (including player)
+                Object.values(WesterosEngine.State.characters).forEach(ruler => {
+                    if (ruler.age < 16 || ruler.vassals.length === 0) return;
+
+                    // Group discontented vassals
+                    let rebellionPower = 0;
+                    const disgruntledVassals = [];
+
+                    ruler.vassals.forEach(vId => {
+                        const vassal = WesterosEngine.State.characters[vId];
+                        if (!vassal) return;
+
+                        const opinion = WesterosEngine.InteractionEngine.getOpinionOf(vassal, ruler);
+                        if (opinion < -20) {
+                            disgruntledVassals.push(vassal);
+                            rebellionPower += 30; // Vassal weight towards rebellion
+                        }
+                    });
+
+                    if (rebellionPower >= 90) {
+                        this.triggerFactionUltimatum(ruler, disgruntledVassals);
+                    }
+                });
+            },
+
+            triggerFactionUltimatum: function(ruler, conspirators) {
+                if (ruler.isPlayer) {
+                    const leaderName = conspirators[0].name;
+                    const accept = confirm(`[FACTION ULTIMATUM] Vassals led by ${leaderName} demand you Lower Crown Authority immediately. Will you accept to keep peace?`);
+                    
+                    if (accept) {
+                        alert(`You yielded. Crown authority decreased. Vassal relations increased slightly.`);
+                        WesterosEngine.LawEngine.setLaw("authority", "low");
+                    } else {
+                        alert(`Civil war declared! The realm is thrown into active rebellion!`);
+                        conspirators.forEach(vassal => {
+                            WesterosEngine.IntrigueEngine.declareRebellion(vassal);
+                        });
+                    }
+                } else {
+                    // AI logic: 50/50 chance to decline or yield depending on alignment
+                    const align = WesterosEngine.DB.Alignments[ruler.alignment];
+                    const willFight = align ? align.aiWeights.aggressiveWar > 0.8 : true;
+
+                    if (willFight) {
+                        conspirators.forEach(vassal => {
+                            WesterosEngine.IntrigueEngine.declareRebellion(vassal);
+                        });
+                    } else {
+                        // Yield to demands silently
+                        console.log(`[REALM HISTORY] AI Lord Paramount yielded to internal faction requirements.`);
+                    }
+                }
+            }
+        };
+
+        // ============================================================================
+        // 5. BLACKSMITH FORGE & BATTLEFIELD LOOTING MECHANICS
+        // ============================================================================
+        WesterosEngine.ItemForge = {
+            /**
+             * Programmatically crafts custom items based on choice category.
+             */
+            forgeItem: function(character, category, quality) {
+                const randId = "custom_" + category + "_" + Math.random().toString(36).substring(2, 6);
+                let name = "Valyrian Greatsword";
+                let cost = 50;
+                let pBonus = 1;
+                let dBonus = 1;
+
+                if (quality === "rare") { cost = 120; pBonus = 3; dBonus = 1; name = "Refined Castle Steel Weapon"; }
+                if (quality === "epic") { cost = 250; pBonus = 6; dBonus = 2; name = "Custom Ancestral Weapon"; }
+                if (quality === "legendary") { cost = 500; pBonus = 10; dBonus = 4; name = "Mastercrafted Valyrian Blade"; }
+
+                if (character.gold < cost) {
+                    alert("Insufficient gold coffers for blacksmith commission.");
+                    return;
+                }
+
+                character.gold -= cost;
+
+                // Register custom forged item in Master DB dynamically
+                WesterosEngine.DB.Items[randId] = {
+                    name: name,
+                    type: category,
+                    quality: quality,
+                    modifiers: {
+                        stat_prowess: pBonus,
+                        stat_diplomacy: dBonus
+                    }
+                };
+
+                // Equip immediately
+                character.equipment[category] = randId;
+
+                if (character.isPlayer) {
+                    alert(`[FORGE SUCCESS] commissioned weapon completed and equipped: ${name}!`);
+                }
+            },
+
+            executePlayerCommission: function() {
+                const cat = document.getElementById("forge-item-category").value;
+                const qual = document.getElementById("forge-item-quality").value;
+                const player = WesterosEngine.State.characters[WesterosEngine.State.playerCharacterId];
+
+                if (player) {
+                    WesterosEngine.ActionDispatcher.dispatch("FORGE_ITEM", {
+                        charId: player.id,
+                        category: cat,
+                        quality: qual
+                    });
+                    document.getElementById("forge-modal").style.display = "none";
+                }
+            },
+
+            /**
+             * Random chance to plunder fallen general's inventory items at battle resolution.
+             */
+            lootBattlefield: function(winner, loser) {
+                if (!loser || !winner) return;
+
+                // Check if defender held standard equipment
+                for (let slot in loser.equipment) {
+                    const itemId = loser.equipment[slot];
+                    if (itemId && Math.random() < 0.25) { // 25% chance of battlefield plunder
+                        winner.equipment[slot] = itemId;
+                        loser.equipment[slot] = null;
+                        
+                        if (winner.isPlayer) {
+                            alert(`[BATTLEFIELD PLUNDER] You looted ${WesterosEngine.DB.Items[itemId].name} from the defeated commander!`);
+                        }
+                        break; // Loot one item per engagement max
+                    }
+                }
+            }
+        };
+
+        // Hook Battlefield plunder into combat resolution
+        const originalResolveBattle = WesterosEngine.WarEngine.resolveBattle;
+        WesterosEngine.WarEngine.resolveBattle = function(attacker, defender) {
+            const summary = originalResolveBattle.call(WesterosEngine.WarEngine, attacker, defender);
+
+            const winner = WesterosEngine.State.characters[summary.winnerId];
+            const loser = WesterosEngine.State.characters[summary.loserId];
+
+            if (winner && loser) {
+                WesterosEngine.ItemForge.lootBattlefield(winner, loser);
+            }
+
+            return summary;
+        };
+
+        // ============================================================================
+        // 6. DYNAMIC RUN-TIME DATABASE EDITOR & COMPILER PANEL
+        // ============================================================================
+        WesterosEngine.DatabaseEditor = {
+            initSelector: function() {
+                const sel = document.getElementById("db-edit-trait-key");
+                sel.innerHTML = "";
+
+                // Collect all dynamic traits in game scope
+                const allTraits = {
+                    ...WesterosEngine.DB.PersonalityTraits,
+                    ...WesterosEngine.DB.CongenitalTraits,
+                    ...WesterosEngine.DB.EducationTraits
+                };
+
+                Object.keys(allTraits).forEach(tKey => {
+                    const opt = document.createElement("option");
+                    opt.value = tKey;
+                    opt.innerText = allTraits[tKey].name;
+                    sel.appendChild(opt);
+                });
+
+                this.loadTraitForEditing();
+            },
+
+            loadTraitForEditing: function() {
+                const tKey = document.getElementById("db-edit-trait-key").value;
+                const allTraits = {
+                    ...WesterosEngine.DB.PersonalityTraits,
+                    ...WesterosEngine.DB.CongenitalTraits,
+                    ...WesterosEngine.DB.EducationTraits
+                };
+
+                const traitObj = allTraits[tKey];
+                if (traitObj && traitObj.modifiers) {
+                    const statKey = document.getElementById("db-edit-stat-key").value;
+                    const currentVal = traitObj.modifiers[statKey] || 0;
+                    document.getElementById("db-edit-value").value = currentVal;
+                }
+            },
+
+            saveDynamicModifier: function() {
+                const tKey = document.getElementById("db-edit-trait-key").value;
+                const statKey = document.getElementById("db-edit-stat-key").value;
+                const newVal = parseInt(document.getElementById("db-edit-value").value) || 0;
+
+                // Check each DB bucket to update the reference directly
+                if (WesterosEngine.DB.PersonalityTraits[tKey]) {
+                    WesterosEngine.DB.PersonalityTraits[tKey].modifiers[statKey] = newVal;
+                } else if (WesterosEngine.DB.CongenitalTraits[tKey]) {
+                    WesterosEngine.DB.CongenitalTraits[tKey].modifiers[statKey] = newVal;
+                } else if (WesterosEngine.DB.EducationTraits[tKey]) {
+                    WesterosEngine.DB.EducationTraits[tKey].modifiers[statKey] = newVal;
+                }
+
+                alert(`[DB COMPILE SUCCESS] Trait ${tKey} modified: set ${statKey} to ${newVal}. All derived values re-evaluated!`);
+                WesterosEngine.UI.updateInterface();
+            }
+        };
+
+        // ============================================================================
+        // 7. COMPILATION INTRINSIC GAME LOOP ENHANCEMENT
+        // ============================================================================
+        const part3PassMonth = WesterosEngine.GameLoop.passMonth;
+
+        WesterosEngine.GameLoop.passMonth = function() {
+            // 1. Run all prior modular components
+            part3PassMonth.call(WesterosEngine.GameLoop);
+
+            // 2. Perform Faction & Vassal Civil War state checks
+            WesterosEngine.FactionEngine.processFactionTicks();
+        };
+
+        // Automatically build visual UI links on initial frame paint
+        const originalUIInit = WesterosEngine.UI.init;
+        WesterosEngine.UI.init = function() {
+            originalUIInit.call(WesterosEngine.UI);
+            WesterosEngine.UI.injectPart4Elements();
+        };
+
+        console.log("Westeros Grand Strategy Engine - Part 4 Modules successfully compiled.");
     </script>
 </body>
 </html>
-
-
-
-
-
-
-
-
-
